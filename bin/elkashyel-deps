@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Opt-in dependency inventory and exact-version user tool provisioning."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+
+# Package names refer to official Arch repositories. Omarchy-managed services
+# and configuration are never replaced by this helper.
+PACKAGES = {
+    "base": ("git", "github-cli", "curl", "jq", "unzip", "ripgrep", "fd", "mise", "python"),
+    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "neovim"),
+    "developer": ("base-devel",),
+    "containers": ("docker", "docker-compose"),
+}
+COMMANDS = {
+    "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
+    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
+    "developer": ("make", "gcc", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
+    "containers": ("docker",),
+    "ai": ("claude", "codex"),
+    "ignideck": ("ignideck",),
+}
+PROFILES = {
+    "foundation": ("base", "desktop"),
+    "desktop": ("base", "desktop"),
+    "developer": ("base", "developer"),
+    "containers": ("base", "containers"),
+    "ai": ("base", "developer", "ai"),
+    "full": ("base", "desktop", "developer", "containers", "ai"),
+    "ignideck": ("base", "ignideck"),
+}
+TOOLS = {
+    "node": ("developer", "core:node"),
+    "python": ("developer", "core:python"),
+    "java": ("developer", "core:java"),
+    "go": ("developer", "core:go"),
+    "rust": ("developer", "core:rust"),
+    "dotnet": ("developer", "core:dotnet"),
+    "pnpm": ("developer", "npm:pnpm"),
+    "codex": ("ai", "npm:@openai/codex"),
+}
+# Full numeric release with optional vendor prefix / build suffix. No moving
+# aliases, major-only selections, URLs, shell expressions or arbitrary backends.
+VERSION = re.compile(r"(?:[A-Za-z][A-Za-z0-9-]*-)?[0-9]+\.[0-9]+\.[0-9]+(?:[+.-][A-Za-z0-9]+)*\Z")
+
+
+def select(profiles):
+    return tuple(dict.fromkeys(group for profile in profiles for group in PROFILES[profile]))
+
+
+def parse_pins(values, groups):
+    pins = {}
+    for value in values:
+        name, sep, version = value.partition("=")
+        if not sep or name not in TOOLS or TOOLS[name][0] not in groups:
+            raise ValueError("Unknown or out-of-profile pin: " + name)
+        if name in pins:
+            raise ValueError("Duplicate pin: " + name)
+        if not VERSION.fullmatch(version):
+            raise ValueError("Exact release required for " + name)
+        pins[name] = version
+    return pins
+
+
+def read_pins(path):
+    def unique(pairs):
+        result = {}
+        for name, version in pairs:
+            if name in result:
+                raise ValueError("Duplicate pin in file: " + name)
+            result[name] = version
+        return result
+    data = json.loads(Path(path).read_text(), object_pairs_hook=unique)
+    if not isinstance(data, dict) or any(not isinstance(v, str) for v in data.values()):
+        raise ValueError("Pins file must be a JSON object of tool names and version strings")
+    return [name + "=" + version for name, version in data.items()]
+
+
+def inventory(groups):
+    packages = tuple(dict.fromkeys(p for g in groups for p in PACKAGES.get(g, ())))
+    commands = tuple(dict.fromkeys(c for g in groups for c in COMMANDS.get(g, ())))
+    installed = None
+    if Path("/usr/bin/pacman").is_file():
+        result = subprocess.run(["/usr/bin/pacman", "-Qq"], capture_output=True, text=True, check=True)
+        installed = set(result.stdout.splitlines())
+    return {
+        "packages": {p: ("unknown" if installed is None else "installed" if p in installed else "missing")
+                     for p in packages},
+        "commands": {c: ("on-path" if shutil.which(c) else "not-on-path") for c in commands},
+    }
+
+
+def plan(groups, pins, found):
+    missing = [p for p, status in found["packages"].items() if status == "missing"]
+    unknown = [p for p, status in found["packages"].items() if status == "unknown"]
+    tools = [backend + "@" + pins[name] for name, (group, backend) in TOOLS.items() if name in pins]
+    unpinned = [name for name, (group, _) in TOOLS.items() if group in groups and name not in pins]
+    manual = []
+    if missing:
+        manual.append("Review package upgrades with Omarchy first; Arch command (not executed): sudo pacman -Syu --needed " + " ".join(missing))
+    if unknown:
+        manual.append("Pacman inventory unavailable; review system packages manually.")
+    if "desktop" in groups:
+        manual.append("Hyprland, Quickshell and Omarchy are upstream-managed; do not replace them here.")
+    if "containers" in groups:
+        manual.append("Docker daemon, socket access and Compose readiness require separate operator review.")
+    if "ai" in groups:
+        manual.append("Claude Code: https://code.claude.com/docs/en/setup (native installer, manual).")
+        manual.append("Codex: exact npm release via mise; login and sandbox configuration are manual.")
+    if "ignideck" in groups:
+        manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate provisioning phase).")
+    return {"groups": list(groups), **found, "pins": pins, "unpinned": unpinned,
+            "mise_install": ["mise", "install", *tools] if tools else [],
+            "manual": manual}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("doctor", "plan", "install"))
+    parser.add_argument("--profile", choices=PROFILES, action="append")
+    parser.add_argument("--pin", action="append", default=[], metavar="TOOL=VERSION")
+    parser.add_argument("--pins-file", type=Path)
+    parser.add_argument("--json", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run as a normal user; never sudo this helper")
+    if args.apply and args.command != "install":
+        parser.error("--apply is only valid for install")
+    if args.apply and args.json:
+        parser.error("--json is for inventory/plans only")
+    groups = select(args.profile or ["foundation"])
+    pins = parse_pins((read_pins(args.pins_file) if args.pins_file else []) + args.pin, groups)
+    result = plan(groups, pins, inventory(groups))
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        for name, status in result["packages"].items():
+            print("PACKAGE", name, status)
+        for name, status in result["commands"].items():
+            print("COMMAND", name, status)
+        for name in result["unpinned"]:
+            print("UNPINNED", name)
+        for line in result["manual"]:
+            print("REVIEW", line)
+        if result["mise_install"]:
+            print("USER INSTALL", shlex.join(result["mise_install"]))
+        else:
+            print("No exact user tool versions selected.")
+    if not args.apply:
+        if not args.json:
+            print("Plan only; no installation or activation performed.")
+        return
+    if not result["mise_install"]:
+        raise ValueError("Provide reviewed exact pins before applying")
+    if not shutil.which("mise"):
+        raise ValueError("Mise is missing; resolve the system package plan first")
+    # Use the user's existing trusted mise installation and configuration.
+    # Never use sudo, rewrite global defaults, force upgrades or authenticate.
+    subprocess.run(result["mise_install"], cwd=Path.home(), check=True)
+    print("Mise install completed; review active versions separately. No global defaults changed by this helper.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))
