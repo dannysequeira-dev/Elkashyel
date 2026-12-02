@@ -22,6 +22,52 @@ class InstallerTests(unittest.TestCase):
         result = subprocess.run(['python3', str(ROOT/'bin/elkashyel'), *args], env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result.stdout
+    def test_targeted_zsh_update_preserves_other_activations_and_rolls_back(self):
+        import hashlib
+        self.run_cli('install', '--apply')
+        self.run_cli('activate', '--component', 'zsh', '--apply')
+        self.run_cli('activate', '--component', 'fastfetch', '--apply')
+        rel = '.config/elkashyel/zsh/interactive.zsh'
+        source = self.home / rel
+        receipt = self.home / '.local/state/elkashyel/receipt.json'
+        activation = self.home / '.local/state/elkashyel/activation.json'
+        # Simulate a previous legitimate managed version.
+        old = b'# previous managed shell source\n'
+        source.write_bytes(old)
+        owned = json.loads(receipt.read_text())
+        owned[rel] = hashlib.sha256(old).hexdigest()
+        receipt.write_text(json.dumps(owned))
+        prior_receipt = receipt.read_bytes()
+        prior_activation = activation.read_bytes()
+        prior_hook = (self.home / '.zshrc').read_bytes()
+        fastfetch = (self.home / '.config/fastfetch/config.jsonc').read_bytes()
+        self.assertIn('1 change(s)', self.run_cli('update', '--component', 'zsh'))
+        self.assertEqual(source.read_bytes(), old)
+        self.run_cli('update', '--component', 'zsh', '--apply')
+        self.assertEqual(source.read_bytes(), (ROOT / 'modules/terminal' / rel).read_bytes())
+        self.assertEqual(activation.read_bytes(), prior_activation)
+        self.assertEqual((self.home / '.zshrc').read_bytes(), prior_hook)
+        self.assertEqual((self.home / '.config/fastfetch/config.jsonc').read_bytes(), fastfetch)
+        self.assertIn('0 change(s)', self.run_cli('update', '--component', 'zsh', '--apply'))
+        self.run_cli('rollback', '--apply')
+        self.assertEqual(source.read_bytes(), old)
+        self.assertEqual(receipt.read_bytes(), prior_receipt)
+        self.assertEqual(activation.read_bytes(), prior_activation)
+
+    def test_targeted_zsh_refuses_inactive_modified_source_or_hook(self):
+        self.run_cli('install', '--apply')
+        self.run_cli('update', '--component', 'zsh', '--apply', success=False)
+        self.run_cli('activate', '--component', 'zsh', '--apply')
+        hook = self.home / '.zshrc'
+        original = hook.read_bytes()
+        hook.write_bytes(original + b'\n# edited\n')
+        self.run_cli('update', '--component', 'zsh', success=False)
+        hook.write_bytes(original)
+        (self.home / '.config/elkashyel/zsh/interactive.zsh').write_text('local modification')
+        self.run_cli('update', '--component', 'zsh', '--apply', success=False)
+        self.run_cli('update', '--component', 'foot', success=False)
+        self.run_cli('update', '--component', 'zsh', '--profile', 'full', success=False)
+
     def test_plan_is_read_only(self):
         self.run_cli('install')
         self.assertEqual(list(self.home.iterdir()), [])

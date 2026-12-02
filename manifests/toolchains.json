@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "observed_on": "2026-12-02",
+  "environment": "Try Omarchy development VM",
+  "policy": "Observations only; not an installation lockfile or release certification.",
+  "tools": {
+    "mise": {
+      "version": "2026.10.25",
+      "provider": "system executable"
+    },
+    "gh": {
+      "version": "2.106.0",
+      "provider": "Omarchy Mise rolling"
+    },
+    "node": {
+      "version": "26.14.0",
+      "provider": "Omarchy Mise rolling"
+    },
+    "python": {
+      "version": "3.14.10",
+      "provider": "system"
+    },
+    "java": {
+      "version": "21.0.13.1+2",
+      "provider": "system OpenJDK"
+    },
+    "go": {
+      "version": "1.27.4-X:nodwarf5",
+      "provider": "system"
+    },
+    "rust": {
+      "version": "1.100.1",
+      "provider": "system"
+    },
+    "cargo": {
+      "version": "1.100.1",
+      "provider": "system"
+    },
+    "claude": {
+      "version": "2.1.334",
+      "provider": "Omarchy Mise lazy rolling"
+    },
+    "codex": {
+      "version": "0.173.0",
+      "provider": "Omarchy Mise lazy rolling"
+    },
+    "dotnet": {
+      "status": "installed via Mise; default activation not validated"
+    },
+    "pnpm": {
+      "status": "installed via Mise; default activation not validated"
+    },
+    "docker": {
+      "status": "not-on-path"
+    },
+    "docker-compose": {
+      "status": "not-on-path"
+    },
+    "ignideck": {
+      "status": "not-on-path"
+    }
+  },
+  "development_installations": {
+    "fnm": {
+      "version": "1.39.0",
+      "provider": "Mise aqua:Schniz/fnm",
+      "validation": "installed and version verified"
+    },
+    "node": {
+      "version": "24.23.0",
+      "provider": "fnm",
+      "validation": "installed; fnm exec and isolated Zsh verified"
+    },
+    "pnpm": {
+      "version": "12.25.1",
+      "provider": "Mise aqua:pnpm/pnpm",
+      "validation": "installed and version execution verified"
+    },
+    "dotnet": {
+      "version": "10.0.404",
+      "provider": "Mise core:dotnet",
+      "validation": "installed; dotnet --info verified SDK 10.0.404 and ASP.NET Core / .NET runtime 10.0.15"
+    }
+  },
+  "container_candidates": {
+    "repository": "extra",
+    "observed_on": "2026-12-02",
+    "status": "sync database metadata only; installation and compatibility not verified",
+    "packages": {
+      "docker": "1:29.10.1-1",
+      "docker-compose": "5.8.1-1",
+      "docker-buildx": "0.39.1-1",
+      "lazydocker": "0.25.2-1"
+    }
+  }
+}

@@ -554,8 +554,11 @@ def main():
 
     parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell', 'screensaver'])
     args = parser.parse_args()
-    if (args.command in {'activate','deactivate'}) != bool(args.component):
-        parser.error('activate/deactivate require --component; other commands do not accept it')
+    targeted_zsh = args.command == 'update' and args.component == 'zsh'
+    if not targeted_zsh and (args.command in {'activate','deactivate'}) != bool(args.component):
+        parser.error('activate/deactivate require --component; only update --component zsh also accepts it')
+    if targeted_zsh and args.profile:
+        parser.error('update --component zsh does not accept --profile')
     if args.apply and args.dry_run:
         parser.error('--apply and --dry-run are mutually exclusive')
     if args.profile and args.command not in {'install','update','doctor'}:
@@ -597,7 +600,19 @@ def main():
     if args.command in {'activate','deactivate'}:
         activate_component(args, owned, before_activation, active, apply)
         return
-    if active and args.command in {'uninstall','restore','update','install'} and apply:
+    if targeted_zsh:
+        # The active Zsh hook sources this file by its stable path. Its
+        # activation snapshot contains .zshrc, not the managed source bytes.
+        # Never touch another component, the hook itself, or activation state.
+        if 'zsh' not in active:
+            raise ValueError('Targeted Zsh update requires active managed Zsh')
+        if snapshot(entry_path('.zshrc')) != active['zsh']['after']:
+            raise ValueError('Active Zsh hook changed; manual review required')
+        for rel in ('.config/elkashyel/zsh/interactive.zsh', '.config/elkashyel/starship.toml'):
+            data = read(entry_path(rel))
+            if data is None or owned.get(rel) != digest(data):
+                raise ValueError('Missing or modified installed Zsh source: ' + rel)
+    if active and args.command in {'uninstall','restore','update','install'} and apply and not targeted_zsh:
         raise ValueError('Deactivate active components before changing installed sources')
     if args.command == "backup":
         files = {}
@@ -653,12 +668,14 @@ def main():
     else:
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         # Preserve v2 default. Explicit profiles are additive; no implicit removal.
-        selected = manifest['profiles'][args.profile or 'foundation']
+        selected = ['terminal'] if targeted_zsh else manifest['profiles'][args.profile or 'foundation']
         entries = manifest['modules']
         for module in selected:
             files = entries[module]
             for entry in files:
                 rel = entry['target']
+                if targeted_zsh and rel not in {'.config/elkashyel/zsh/interactive.zsh', '.config/elkashyel/starship.toml'}:
+                    raise ValueError('Unexpected target in terminal manifest: ' + rel)
                 target = entry_path(rel)
                 source = safe(ROOT, entry['source'])
                 data = source.read_bytes()
