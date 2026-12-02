@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "observed_on": "2026-12-02",
+  "environment": "Try Omarchy development VM",
+  "policy": "Observations only; not an installation lockfile or release certification.",
+  "tools": {
+    "mise": {
+      "version": "2026.10.25",
+      "provider": "system executable"
+    },
+    "gh": {
+      "version": "2.106.0",
+      "provider": "Omarchy Mise rolling"
+    },
+    "node": {
+      "version": "26.14.0",
+      "provider": "Omarchy Mise rolling"
+    },
+    "python": {
+      "version": "3.14.10",
+      "provider": "system"
+    },
+    "java": {
+      "version": "21.0.13.1+2",
+      "provider": "system OpenJDK"
+    },
+    "go": {
+      "version": "1.27.4-X:nodwarf5",
+      "provider": "system"
+    },
+    "rust": {
+      "version": "1.100.1",
+      "provider": "system"
+    },
+    "cargo": {
+      "version": "1.100.1",
+      "provider": "system"
+    },
+    "claude": {
+      "version": "2.1.334",
+      "provider": "Omarchy Mise lazy rolling"
+    },
+    "codex": {
+      "version": "0.173.0",
+      "provider": "Omarchy Mise lazy rolling"
+    },
+    "dotnet": {
+      "status": "not-on-path"
+    },
+    "pnpm": {
+      "status": "not-on-path"
+    },
+    "docker": {
+      "status": "not-on-path"
+    },
+    "docker-compose": {
+      "status": "not-on-path"
+    },
+    "ignideck": {
+      "status": "not-on-path"
+    }
+  }
+}
