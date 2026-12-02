@@ -12,7 +12,8 @@ These are dependency profiles, not the existing five configuration staging profi
 | developer | Base tools, compiler prerequisites, fnm, Node.js, Python, Java, Go, Rust, .NET and pnpm |
 | containers | Docker Engine, Compose, Buildx and LazyDocker package inventory |
 | ai | Developer prerequisites, Claude Code and OpenAI Codex CLI |
-| full | Base, desktop, developer, containers and both coding agents |
+| productivity | Terminal, Git, infrastructure and engineering utilities; see [productivity](productivity.md) |
+| full | Base, desktop, developer, containers, both coding agents and productivity |
 | ignideck | Optional integration inventory; excluded from full by design |
 
 ## Inventory and planning
