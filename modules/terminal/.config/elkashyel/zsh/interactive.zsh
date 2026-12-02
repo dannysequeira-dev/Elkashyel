@@ -91,6 +91,72 @@ export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then eza --tree --level=2 --col
 
 export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {}'"
 
+# Productivity tools: use existing binaries, never download during startup.
+if (( $+functions[fuck] || $+aliases[fuck] )); then
+    alias fk=fuck
+fi
+if (( $+commands[lazygit] )); then
+    alias lg=lazygit
+fi
+if (( $+commands[delta] )); then
+    gdiff() { git -c core.pager=delta -c delta.navigate=true diff "$@"; }
+    gshow() { git -c core.pager=delta -c delta.navigate=true show "$@"; }
+fi
+
+if (( $+commands[fzf] )); then
+    if (( ! $+widgets[fzf-file-widget] )); then
+        _elkashyel_fzf_init="$(fzf --zsh)" && eval "$_elkashyel_fzf_init"
+        unset _elkashyel_fzf_init
+    fi
+    if (( $+commands[fd] )); then
+        _fzf_compgen_path() { fd --hidden --exclude .git . "$1"; }
+        _fzf_compgen_dir() { fd --type=d --hidden --exclude .git . "$1"; }
+    fi
+    # Only source the explicit user-local checkout provisioned by elkashyel-plugins.
+    if [[ -r "$HOME/.local/share/elkashyel/plugins/fzf-git/fzf-git.sh" ]] &&
+       (( ! $+_elkashyel_fzf_git_loaded )); then
+        source "$HOME/.local/share/elkashyel/plugins/fzf-git/fzf-git.sh" &&
+            typeset -g _elkashyel_fzf_git_loaded=1
+    fi
+    # compinit must already have run. Load before our widget-wrapping plugins.
+    if (( $+functions[compdef] )) &&
+       [[ -r "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" ]] &&
+       (( ! $+_elkashyel_fzf_tab_loaded && ! $+functions[enable-fzf-tab] )); then
+        source "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" &&
+            typeset -g _elkashyel_fzf_tab_loaded=1
+    fi
+fi
+
+if (( $+commands[zoxide] && ! $+functions[z] )); then
+    _elkashyel_zoxide_init="$(zoxide init zsh)" && eval "$_elkashyel_zoxide_init"
+    unset _elkashyel_zoxide_init
+fi
+
+# These hooks are opt-in: existing history and approved .envrc files are sensitive.
+if [[ "${ELKASHYEL_ENABLE_ATUIN:-0}" == 1 ]] &&
+   (( $+commands[atuin] && ! $+_elkashyel_atuin_loaded )); then
+    export ATUIN_AUTO_SYNC=false ATUIN_UPDATE_CHECK=false
+    export ATUIN_ENTER_ACCEPT=false ATUIN_SECRETS_FILTER=true
+    export ATUIN_NOBIND=true
+    if _elkashyel_atuin_init="$(atuin init zsh --disable-up-arrow --disable-ai)"; then
+        eval "$_elkashyel_atuin_init"
+        if (( $+widgets[atuin-search] )); then
+            bindkey -M emacs '^R' atuin-search
+        elif (( $+widgets[_atuin_search_widget] )); then
+            bindkey -M emacs '^R' _atuin_search_widget
+        fi
+        typeset -g _elkashyel_atuin_loaded=1
+    fi
+    unset _elkashyel_atuin_init
+fi
+if [[ "${ELKASHYEL_ENABLE_DIRENV:-0}" == 1 ]] &&
+   (( $+commands[direnv] && ! $+_elkashyel_direnv_loaded )); then
+    _elkashyel_direnv_init="$(direnv hook zsh)" &&
+        eval "$_elkashyel_direnv_init" &&
+        typeset -g _elkashyel_direnv_loaded=1
+    unset _elkashyel_direnv_init
+fi
+
 # Prompt
 export STARSHIP_CONFIG="$HOME/.config/elkashyel/starship.toml"
 ZLE_RPROMPT_INDENT=0
