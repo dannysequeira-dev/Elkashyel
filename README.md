@@ -1,32 +1,125 @@
+<div align="center">
+
+<img src="modules/assets/.config/elkashyel/fastfetch/logo.png" alt="Elkashyel mountain and cross emblem" width="180" />
+
 # Elkashyel
 
-A modular, reproducible engineering environment built on Omarchy.
+**A modular, reproducible engineering environment built on Omarchy.**
 
-> Josué 14:12
+[![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
+[![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
+![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-39%20tests-387BFF?style=flat-square)
+![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 
-Elkashyel is an independent customization and development-environment project, not a Linux distribution or an Omarchy fork. It builds on a working Omarchy installation and preserves the upstream session, authentication, and update mechanisms.
+*Josué 14:12*
 
-**Status: foundation / pre-alpha.** A working prototype exists on Try Omarchy in QEMU; the portable installer is not yet implemented or validated on a clean installation.
+</div>
 
-## Scope
+![Midnight Azure & Gold wallpaper](modules/assets/.config/omarchy/themes/elkashyel/backgrounds/01-promised-mountain.png)
 
-- Desktop: Midnight Azure & Gold palette, wallpapers, workspaces, launcher, clock/dashboard, and compositor effects.
-- Engineering: Foot, Zsh, Starship, tmux, Neovim, language tooling, and optional Claude Code integration.
-- System presentation: graphical Fastfetch, lock-screen appearance, graphical screensaver, and About view.
-- Optional integrations: Ignideck and Plymouth (supported physical installations only).
+## Vision
+
+Elkashyel brings a coherent desktop, terminal, editor and AI-assisted development workflow to an existing Omarchy installation. The goal is to reconstruct a personal engineering workstation reliably, without replacing the underlying distribution, session, authentication or update mechanisms.
+
+It is an independent customization project, not a Linux distribution or an official Omarchy fork.
+
+> **Pre-alpha / Foundation v8.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+
+## What's inside
+
+| Area | Current foundation |
+| --- | --- |
+| Desktop | Midnight Azure & Gold theme, wallpaper, Hyprland effects and animations |
+| Shell | Quickshell launcher, clock/dashboard with media controls and notifications, workspace icons |
+| Terminal | Foot, Zsh, Starship, tmux and graphical Fastfetch |
+| Editor | Neovim / LazyVim overlays, keymaps, language tooling configuration and Claude Code integration |
+| Presentation | Standalone graphical screensaver prototype |
+| Installer | Manifest-driven profiles, explicit activation, SHA-256 ownership checks, persistent transaction history, backups and rollback |
+
+## Installation profiles
+
+Profiles stage files; they do not install system dependencies or automatically activate the desktop. Selections are additive.
+
+| Profile | Resources | Scope |
+| --- | ---: | --- |
+| `foundation` (default) | 8 | Assets, presentation and terminal |
+| `desktop` | 21 | Assets, presentation and desktop overlays |
+| `developer` | 8 | Terminal and editor overlays |
+| `ai` | 2 | Claude Code overlays |
+| `full` | 31 | All staged resources |
+
+## Developer preview
+
+Requires Python 3 on an existing Linux/Omarchy environment. Run as a regular user, never with sudo.
+
+```bash
+git clone https://github.com/dannysequeira-dev/Elkashyel.git
+cd Elkashyel
+python3 -m unittest discover -s tests -v
+python3 bin/elkashyel install --profile full --dry-run
+```
+
+The test suite contains 39 automated tests. The dry-run inspects the planned changes without writing configuration files.
+
+For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
+
+```bash
+python3 bin/elkashyel install --profile full --apply
+python3 bin/elkashyel doctor --profile full
+python3 bin/elkashyel backup --apply
+```
+
+Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland` and `shell`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. Shell and Hyprland migration are not general-purpose clean-install procedures.
+
+```bash
+python3 bin/elkashyel activate --component fastfetch --dry-run
+python3 bin/elkashyel history
+```
+
+Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Reloads and native Omarchy theme selection are separate operations, outside the installer's transaction boundary.
+
+## Recovery
+
+```bash
+python3 bin/elkashyel deactivate --component fastfetch --dry-run
+python3 bin/elkashyel rollback --dry-run
+python3 bin/elkashyel history
+```
+
+Use `--apply` only after reviewing the corresponding plan. Rollback targets the latest eligible transaction or an unfinished transaction. Independent backups can be restored using `restore --backup-id <id> --dry-run`. Conflicting edits are refused rather than silently overwritten. Persistent state is stored under `~/.local/state/elkashyel/`; never commit that directory.
 
 ## Design principles
 
-- Install on top of Omarchy, never replace its authentication or boot stack.
-- Explicit module ownership, compatibility checks, dry-run plans, backups, and reversible changes.
-- No credentials, histories, machine identifiers, personal paths, or VM-specific repair packages in the repository.
-- Preserve user modifications and upstream security updates. Fail closed on unrecognized privileged patch targets.
-- Validate installation, repeat installation, update, rollback, and uninstall before release.
+- Keep upstream Omarchy authentication, boot and system services intact.
+- Separate staging from activation; make writes explicit and reversible.
+- Preserve ownership, detect local modifications and fail closed on conflicts.
+- Never publish credentials, machine state, notification history or private backups.
+- Validate clean installation, repeat installation, updates, recovery and uninstall before a stable release.
 
-## Development
+## Roadmap
 
-See [architecture](docs/architecture.md) and [prototype capture](docs/prototype-capture.md). Capture is local-only; review the output before sharing anything. No production installer or release is available yet.
+- [x] Manifest-based staging and installation profiles
+- [x] Persistent backups, transaction history and rollback
+- [x] Terminal, editor and desktop prototype migration
+- [x] Launcher, clock/dashboard and workspaces prototype migration
+- [ ] Native lockscreen, idle screensaver and About integration
+- [ ] Dependency provisioning and optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration
+- [ ] One-command setup on a clean Omarchy installation
+- [ ] Compatibility matrix, screenshots and release documentation
+- [ ] Upstream provenance and licensing review
+- [ ] First public release
 
-## Licensing
+## Documentation and attribution
 
-License selection and upstream asset/code provenance review are pending. Do not redistribute upstream-derived plugin code without verifying its license and preserving required notices.
+- [Architecture](docs/architecture.md)
+- [Prototype capture](docs/prototype-capture.md)
+- [Upstream notice](docs/UPSTREAM-NOTICE.txt)
+
+Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice preserves Omarchy's MIT license text; exact captured-version provenance and other applicable notices remain to be verified. A license for Elkashyel's original work has not yet been selected. No blanket open-source license is asserted for this repository at this stage.
+
+<div align="center">
+
+Built with care, discipline and purpose.
+
+</div>
