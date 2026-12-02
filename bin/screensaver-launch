@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Experimental single-monitor graphical screensaver. Never performs authentication.
+set -eu
+native=/usr/share/omarchy/bin/omarchy-launch-screensaver
+config="$HOME/.config/elkashyel/screensaver/org.omarchy.screensaver/shell.qml"
+unlocked() {
+    local state
+    state="$(omarchy-shell lock status 2>/dev/null)" || return 1
+    jq -e '.locked == false and .requested == false and .pending == false and .sessionLocked == false' <<<"$state" >/dev/null
+}
+fallback() {
+    unlocked || exit 1
+    exec "$native" "$@"
+}
+unlocked || exit 1
+if omarchy-toggle-enabled screensaver-off && [[ ${1:-} != force ]]; then exit 1; fi
+if [[ -z ${XDG_RUNTIME_DIR:-} || ! -d "$XDG_RUNTIME_DIR" || ! -O "$XDG_RUNTIME_DIR" ]]; then exit 1; fi
+exec 9>"$XDG_RUNTIME_DIR/elkashyel-screensaver.lock"
+flock -n 9 || exit 0
+if pgrep -f '[o]rg.omarchy.screensaver' >/dev/null; then exit 0; fi
+if [[ ! -s "$config" || ! -s "$HOME/.config/elkashyel/fastfetch/logo.png" ]] || ! command -v quickshell >/dev/null; then fallback "$@"; fi
+if ! hyprctl monitors -j | jq -e 'length == 1 and .[0].specialWorkspace.name == ""' >/dev/null; then fallback "$@"; fi
+unlocked || exit 1
+env QS_APP_ID=org.omarchy.screensaver QS_DISABLE_CRASH_HANDLER=1 quickshell -n -p "$config" 9>&- &
+renderer_pid=$!
+cleanup() {
+    if kill -0 "$renderer_pid" 2>/dev/null; then
+        kill "$renderer_pid" 2>/dev/null || true
+        wait "$renderer_pid" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM HUP
+ready=false
+for ((i=0; i<50; i++)); do
+    unlocked || exit 0
+    kill -0 "$renderer_pid" 2>/dev/null || exit 1
+    if hyprctl clients -j | jq -e 'any(.[]; .pid == '"$renderer_pid"' and .class == "org.omarchy.screensaver" and .mapped and .workspace.name == "special:screensaver")' >/dev/null; then
+        ready=true
+        break
+    fi
+    sleep 0.1
+done
+[[ "$ready" == true ]] || exit 1
+unlocked || exit 0
+if ! hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == "special:screensaver")' >/dev/null; then
+    hyprctl monitors -j | jq -e 'length == 1 and .[0].specialWorkspace.name == ""' >/dev/null || exit 1
+    hyprctl dispatch 'hl.dsp.workspace.toggle_special("screensaver")'
+fi
+# No fallback after a renderer was started: an exit may be deliberate input or locking.
+wait "$renderer_pid"
