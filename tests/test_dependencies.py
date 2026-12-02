@@ -53,9 +53,21 @@ class DependencyTests(unittest.TestCase):
         result = deps.plan(groups, {}, {"packages": {"docker": "missing", "git": "installed"},
                                        "commands": {"codex": "not-on-path"}})
         self.assertEqual(result["mise_install"], [])
-        self.assertIn("sudo pacman -Syu --needed docker", result["manual"][0])
+        self.assertEqual(result["missing_package_candidates"], ["docker"])
+        self.assertNotIn("pacman -Syu", result["manual"][0])
         self.assertNotIn("git", result["manual"][0])
         self.assertTrue(any("login" in line for line in result["manual"]))
+
+    def test_existing_alternative_providers_not_recommended_for_replacement(self):
+        result = deps.plan(deps.select(["full"]), {}, {
+            "packages": {"github-cli": "missing", "mise": "missing", "docker": "missing",
+                         "docker-compose": "missing", "git": "installed"},
+            "commands": {"gh": "on-path", "mise": "on-path", "docker": "not-on-path",
+                         "docker-compose": "not-on-path"},
+        })
+        self.assertEqual(result["alternative_providers"], ["github-cli", "mise"])
+        self.assertEqual(result["missing_package_candidates"], ["docker", "docker-compose"])
+        self.assertTrue(all("pacman -Syu" not in line for line in result["manual"]))
 
     def test_pins_file_rejects_duplicate_and_non_string(self):
         with tempfile.TemporaryDirectory() as tmp:
