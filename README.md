@@ -11,6 +11,8 @@
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
 ![Test suite](https://img.shields.io/badge/test%20suite-39%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
+[![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
 
 *Josué 14:12*
 
@@ -107,7 +109,8 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [ ] Dependency provisioning and optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration
 - [ ] One-command setup on a clean Omarchy installation
 - [ ] Compatibility matrix, screenshots and release documentation
-- [ ] Upstream provenance and licensing review
+- [x] License and community guidelines for original Elkashyel work
+- [ ] Complete upstream and asset provenance review
 - [ ] First public release
 
 ## Documentation and attribution
@@ -115,8 +118,18 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [Architecture](docs/architecture.md)
 - [Prototype capture](docs/prototype-capture.md)
 - [Upstream notice](docs/UPSTREAM-NOTICE.txt)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice preserves Omarchy's MIT license text; exact captured-version provenance and other applicable notices remain to be verified. A license for Elkashyel's original work has not yet been selected. No blanket open-source license is asserted for this repository at this stage.
+## Community
+
+- [Contributing](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
+- [Support](SUPPORT.md)
+
+## License
+
+Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice preserves Omarchy's MIT license text; exact captured-version provenance and other applicable notices remain to be verified. Original Elkashyel work is licensed under the [MIT License](LICENSE). Third-party code and assets remain subject to their respective licenses and terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 
