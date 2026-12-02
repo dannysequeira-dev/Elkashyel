@@ -38,12 +38,20 @@ After reviewing the selected release, add `--apply` instead of `--dry-run` to ex
 
 Pins can also be supplied through `--pins-file <path>`, a JSON object mapping tool names to exact release strings. Duplicate or out-of-profile keys, moving aliases, arbitrary backend identifiers and unsafe version strings are refused. Accepted keys are node, python, java, go, rust, dotnet, pnpm and codex. Actual version availability, Java vendor syntax, runtime build requirements and third-party installer support must be verified by Mise; a syntactically valid release string is not proof of availability.
 
-The reference VM uses upstream-managed Mise 2026.10.25 and existing gh, Claude Code and Node installations. Preserve the upstream configuration; the exact development runtime and Codex pins have not yet been selected or committed. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
+The reference VM uses Mise 2026.10.25 and Omarchy-managed rolling gh, Node, Claude Code and Codex. The agent wrappers can lazily download or update their tools even on a version query. Preserve the upstream configuration and do not invoke wrappers as part of a read-only inventory.
+
+The sanitized observed versions are recorded in [toolchains.json](../manifests/toolchains.json), which is an inventory, not a lockfile. [development-pins.json](../manifests/development-pins.json) proposes Node 24.23.0 (LTS), .NET SDK 10.0.404 (LTS), and pnpm 12.25.1 for installation testing. Node 26 is also LTS; Node 24 is a separate compatibility choice, not a replacement for Omarchy's runtime. The system Python, Java, Go and Rust remain untouched; independent pins for them may be added per project. These three candidate releases were checked against [Node's release index](https://nodejs.org/download/release/v24.23.0/), [Microsoft's .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [pnpm release notes](https://github.com/pnpm/pnpm/releases/tag/v12.25.1), but have not yet been installed through the helper on the VM.
+
+```bash
+python3 bin/elkashyel-deps install --profile developer --pins-file manifests/development-pins.json --dry-run
+```
+
+After reviewing the plan, install the exact candidates explicitly. Prefer testing each tool independently before the combined install. The native pnpm backend does not require a separate npm install. Verify backend availability with the installed Mise registry; the helper does not override local locked-mode policy or minimum release age. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
 
 ## AI tools
 
-- [Claude Code native installation](https://code.claude.com/docs/en/setup): operator-reviewed manual installation using the official vendor instructions; no automatic execution of remote installer scripts or authentication.
-- [OpenAI Codex CLI](https://github.com/openai/codex): explicit exact release of the official `@openai/codex` npm package via Mise's npm backend. Requires a suitable active Node runtime where applicable and a compatible Mise version; this backend path needs end-to-end testing on the VM. Authentication, sandbox and approval settings remain under the user's control.
+- [Claude Code native installation](https://code.claude.com/docs/en/setup): operator-reviewed manual installation using the official vendor instructions if absent; preserve the existing provider, with no automatic execution of remote installer scripts or authentication.
+- [OpenAI Codex CLI](https://github.com/openai/codex): preserve the existing Omarchy provider. An explicit optional pin uses `aqua:openai/codex`, the native release backend listed in the Mise registry; it requires a compatible Mise version and needs end-to-end testing. No agent pin is included in the development manifest. Authentication, sandbox and approval settings remain under the user's control.
 - [Ignideck](https://github.com/dannysequeira-dev/ignideck): separately selected inventory; integration is the next phase, not automatically installed.
 
 No API keys, login tokens, model routing settings or agent permission policies are read, generated or modified by this helper. Codex and Claude Code are independent tools; no subscription or API access is provisioned.
@@ -55,7 +63,7 @@ Package inventory does not verify Docker daemon or Compose readiness. Enabling t
 ## References and acceptance gates
 
 - [Mise core runtimes](https://mise.jdx.dev/core-tools.html)
-- [Mise npm backend](https://mise.jdx.dev/dev-tools/backends/npm.html)
+- [Mise registry](https://mise.jdx.dev/registry)
 - [Codex official repository](https://github.com/openai/codex)
 - [Claude Code installation](https://code.claude.com/docs/en/setup)
 
