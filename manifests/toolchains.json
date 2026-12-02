@@ -74,12 +74,23 @@
     "pnpm": {
       "version": "12.25.1",
       "provider": "Mise aqua:pnpm/pnpm",
-      "validation": "installation reported successful; execution check pending"
+      "validation": "installed and version execution verified"
     },
     "dotnet": {
       "version": "10.0.404",
       "provider": "Mise core:dotnet",
-      "validation": "installation reported successful; execution check pending"
+      "validation": "installed; dotnet --info verified SDK 10.0.404 and ASP.NET Core / .NET runtime 10.0.15"
+    }
+  },
+  "container_candidates": {
+    "repository": "extra",
+    "observed_on": "2026-12-02",
+    "status": "sync database metadata only; installation and compatibility not verified",
+    "packages": {
+      "docker": "1:29.10.1-1",
+      "docker-compose": "5.8.1-1",
+      "docker-buildx": "0.39.1-1",
+      "lazydocker": "0.25.2-1"
     }
   }
 }
