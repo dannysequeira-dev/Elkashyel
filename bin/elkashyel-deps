@@ -41,8 +41,8 @@ TOOLS = {
     "go": ("developer", "core:go"),
     "rust": ("developer", "core:rust"),
     "dotnet": ("developer", "core:dotnet"),
-    "pnpm": ("developer", "npm:pnpm"),
-    "codex": ("ai", "npm:@openai/codex"),
+    "pnpm": ("developer", "aqua:pnpm/pnpm"),
+    "codex": ("ai", "aqua:openai/codex"),
 }
 # Full numeric release with optional vendor prefix / build suffix. No moving
 # aliases, major-only selections, URLs, shell expressions or arbitrary backends.
@@ -132,8 +132,8 @@ def plan(groups, pins, found):
     if "containers" in groups:
         manual.append("Docker daemon, socket access and Compose readiness require separate operator review.")
     if "ai" in groups:
-        manual.append("Claude Code: https://code.claude.com/docs/en/setup (native installer, manual).")
-        manual.append("Codex: exact npm release via mise; login and sandbox configuration are manual.")
+        manual.append("Claude Code: preserve existing Omarchy provider; official setup if absent: https://code.claude.com/docs/en/setup.")
+        manual.append("Codex: preserve existing Omarchy provider; optional explicit native release via Mise aqua backend. Login and sandbox configuration are manual.")
     if "ignideck" in groups:
         manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate provisioning phase).")
     return {"groups": list(groups), **found, "alternative_providers": alternative,
