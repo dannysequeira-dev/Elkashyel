@@ -56,7 +56,7 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(result["missing_package_candidates"], ["docker"])
         self.assertNotIn("pacman -Syu", result["manual"][0])
         self.assertNotIn("git", result["manual"][0])
-        self.assertTrue(any("login" in line for line in result["manual"]))
+        self.assertTrue(any("login" in line.lower() for line in result["manual"]))
 
     def test_existing_alternative_providers_not_recommended_for_replacement(self):
         result = deps.plan(deps.select(["full"]), {}, {
