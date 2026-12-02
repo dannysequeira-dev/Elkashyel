@@ -118,12 +118,36 @@ if (( $+commands[fzf] )); then
         source "$HOME/.local/share/elkashyel/plugins/fzf-git/fzf-git.sh" &&
             typeset -g _elkashyel_fzf_git_loaded=1
     fi
-    # compinit must already have run. Load before our widget-wrapping plugins.
-    if (( $+functions[compdef] )) &&
-       [[ -r "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" ]] &&
+    # Omarchy may defer compinit and rebind Tab before every prompt.
+    # Initialize completion if needed, preserving the normal compinit audit.
+    if [[ -r "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" ]] &&
        (( ! $+_elkashyel_fzf_tab_loaded && ! $+functions[enable-fzf-tab] )); then
-        source "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" &&
-            typeset -g _elkashyel_fzf_tab_loaded=1
+        if (( ! $+functions[compdef] )); then
+            autoload -Uz compinit
+            compinit -D
+        fi
+        if (( $+functions[compdef] )); then
+            # Let fzf-tab capture the native completion router, including **.
+            if (( $+widgets[_omarchy-route-complete-or-expand] )); then
+                bindkey -M emacs '^I' _omarchy-route-complete-or-expand
+            fi
+            source "$HOME/.local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh" &&
+                typeset -g _elkashyel_fzf_tab_loaded=1
+        fi
+    fi
+    # Reassert only our enabled plugin's binding after native precmd hooks.
+    # Do not remove or replace Omarchy's completion functions.
+    if (( $+_elkashyel_fzf_tab_loaded && $+widgets[fzf-tab-complete] )); then
+        _elkashyel_bind_completion() {
+            if (( $+_ftb_orig_widget && $+widgets[fzf-tab-complete] )); then
+                bindkey -M emacs '^I' fzf-tab-complete
+                bindkey -M viins '^I' fzf-tab-complete
+            fi
+        }
+        autoload -Uz add-zsh-hook
+        add-zsh-hook -d precmd _elkashyel_bind_completion 2>/dev/null || true
+        add-zsh-hook precmd _elkashyel_bind_completion
+        _elkashyel_bind_completion
     fi
 fi
 
