@@ -85,7 +85,7 @@ Configure explicit user-level Mise defaults for the verified runtimes (this writ
 mise use -g aqua:Schniz/fnm@1.39.0 aqua:pnpm/pnpm@12.25.1 core:dotnet@10.0.404
 ```
 
-The Zsh overlay initializes a working fnm after native Omarchy startup, with automatic directory selection and engine resolution disabled. Set ELKASHYEL_ENABLE_FNM=0 before sourcing to opt out. No runtime is installed by the overlay. Verify the selected default and project-specific Node versions in a fresh terminal; do not assume precedence across all projects.
+The Zsh overlay initializes a working fnm after native Omarchy startup, with automatic directory selection enabled and package.json engine resolution disabled. Set ELKASHYEL_ENABLE_FNM=0 before sourcing to opt out. No runtime is installed by the overlay. Verify the selected default and project-specific Node versions in a fresh terminal; do not assume precedence across all projects.
 
 To explicitly persist the verified local Atuin and direnv hooks, create empty user-owned marker files:
 
