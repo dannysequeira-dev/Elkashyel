@@ -82,7 +82,7 @@ def contents(value):
 
 def entry_path(rel):
     # Only user-owned configuration and the receipt are eligible.
-    if rel in {str(RECEIPT.relative_to(HOME)), str(ACTIVATION.relative_to(HOME)), ".zshrc"}:
+    if rel in {str(RECEIPT.relative_to(HOME)), str(ACTIVATION.relative_to(HOME)), ".zshrc", ".bash_profile"}:
         return safe(HOME, rel)
     if not (rel.startswith(".config/") or rel.startswith(".local/bin/")):
         raise ValueError("Unexpected managed path: " + rel)
@@ -173,7 +173,7 @@ def packed(data, mode=0o600):
 def activation_state():
     value = snapshot(entry_path(str(ACTIVATION.relative_to(HOME))))
     state = json.loads(contents(value)) if value else {}
-    if not isinstance(state, dict) or set(state) - {"fastfetch", "zsh", "foot", "tmux", "nvim", "hyprland", "shell"}:
+    if not isinstance(state, dict) or set(state) - {"fastfetch", "zsh", "foot", "tmux", "nvim", "hyprland", "shell", "screensaver"}:
         raise ValueError("Invalid activation state")
     return value, state
 
@@ -381,8 +381,92 @@ def activate_shell(args, owned, before_state, state, apply):
     commit_changes(changes, args.command)
 
 
+
+def activate_screensaver(args, owned, before_state, state, apply):
+    """Opt-in Bash login integration; keep the native lock service untouched."""
+    component = "screensaver"
+    changes = {}
+    new_state = dict(state)
+    profile = ".bash_profile"
+    base = ".config/elkashyel/screensaver/"
+    launcher = base + "launch"
+    renderer = base + "org.omarchy.screensaver/shell.qml"
+    if component in state:
+        saved = state[component]["entries"]
+        for rel, item in saved.items():
+            if snapshot(entry_path(rel)) != item["after"]:
+                raise ValueError("Active screensaver configuration changed: " + rel)
+        if args.command == "activate":
+            print("Already active; 0 change(s)")
+            return
+        # Remove the login hook before removing the renderer and launcher.
+        changes = {rel: {"before": item["after"], "after": item["before"]}
+                   for rel, item in reversed(list(saved.items()))}
+        del new_state[component]
+    elif args.command == "deactivate":
+        print("Already inactive")
+        return
+    else:
+        for rel in (base + "shell.qml", ".config/elkashyel/fastfetch/logo.png"):
+            data = read(entry_path(rel))
+            if data is None or owned.get(rel) != digest(data):
+                raise ValueError("Missing or modified installed source: " + rel)
+        if os.environ.get("XDG_CONFIG_HOME", str(HOME / ".config")) != str(HOME / ".config"):
+            raise ValueError("Nonstandard configuration location; manual review required")
+        old = snapshot(entry_path(profile))
+        # Do not create a login profile that would shadow .bash_login or .profile.
+        if old is None:
+            raise ValueError("Existing .bash_profile required; manual review of login order")
+        raw = contents(old)
+        if b"ELKASHYEL IDLE PREVIEW" in raw or b"omarchy-launch-screensaver" in raw:
+            raise ValueError("Existing screensaver hook; remove preview or review conflicts first")
+        qml = read(entry_path(base + "shell.qml")).decode()
+        if qml.count("PanelWindow {") != 1:
+            raise ValueError("Unrecognized standalone screensaver")
+        qml = qml.replace("PanelWindow {", "FloatingWindow {", 1)
+        start = qml.index("            anchors {")
+        end = qml.index("            Item {", start)
+        qml = qml[:start] + (
+            '            title: "Elkashyel Screensaver"\n'
+            '            fullscreen: true\n'
+            '            color: "#080E1C"\n\n'
+        ) + qml[end:]
+        hook = b'''
+# BEGIN ELKASHYEL SCREENSAVER
+omarchy-launch-screensaver() {
+    if [[ -r "$HOME/.config/elkashyel/screensaver/launch" ]]; then
+        bash "$HOME/.config/elkashyel/screensaver/launch" "$@"
+    else
+        /usr/share/omarchy/bin/omarchy-launch-screensaver "$@"
+    fi
+}
+# END ELKASHYEL SCREENSAVER
+'''
+        for rel, data, mode in (
+            (renderer, qml.encode(), 0o600),
+            (launcher, (ROOT / "bin/screensaver-launch").read_bytes(), 0o700),
+        ):
+            if snapshot(entry_path(rel)) is not None:
+                raise ValueError("Existing screensaver destination: " + rel)
+            changes[rel] = {"before": None, "after": packed(data, mode)}
+        changes[profile] = {"before": old, "after": packed(raw + b"\n" + hook, old["mode"])}
+        new_state[component] = {"entries": changes.copy()}
+    for rel in changes:
+        print(args.command.upper(), component, rel)
+    if not apply:
+        print("Plan only")
+        return
+    changes[str(ACTIVATION.relative_to(HOME))] = {
+        "before": before_state,
+        "after": packed((json.dumps(new_state, indent=2) + "\n").encode()),
+    }
+    commit_changes(changes, args.command)
+
+
 def activate_component(args, owned, before_state, state, apply):
     component = args.component
+    if component == "screensaver":
+        return activate_screensaver(args, owned, before_state, state, apply)
     if component == "shell":
         return activate_shell(args, owned, before_state, state, apply)
     if component == "nvim":
@@ -468,7 +552,7 @@ def main():
     parser.add_argument('--profile', choices=['foundation','desktop','developer','ai','full'])
     parser.add_argument('--backup-id', help='exact backup filename stem for restore')
 
-    parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell'])
+    parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell', 'screensaver'])
     args = parser.parse_args()
     if (args.command in {'activate','deactivate'}) != bool(args.component):
         parser.error('activate/deactivate require --component; other commands do not accept it')
