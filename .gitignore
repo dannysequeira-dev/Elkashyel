@@ -1,0 +1,13 @@
+# Local captures and secrets
+capture-*/
+prototype-capture*/
+.local/
+*.bak
+*.bak-*
+*.bundle
+*.log
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
