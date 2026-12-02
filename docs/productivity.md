@@ -54,7 +54,7 @@ bindkey '^I'
 type z zi fk lg gdiff gshow
 ```
 
-Use Ctrl-T for file search, Alt-C for directory search, Ctrl-G followed by Ctrl-B for the upstream Git branch picker, Tab for completion, and double Escape to edit the sudo prefix. Verify bindings rather than assuming they survived upstream initialization. fzf-tab must follow compinit and precede widget-wrapping plugins. The trial may expose an upstream ordering conflict that needs a separate fix.
+Use Ctrl-T for file search, Alt-C for directory search, Ctrl-G followed by Ctrl-B for the upstream Git branch picker, Tab for completion, and double Escape to edit the sudo prefix. Verify bindings rather than assuming they survived upstream initialization. The overlay initializes completion if needed, lets fzf-tab capture the native Omarchy completion router when available, and reasserts the enabled plugin's Tab binding after native prompt hooks. Validate ordinary completion, the FZF ** trigger, and Omarchy command completion in a fresh terminal; the integration does not remove native hooks.
 
 The correction alias fk delegates to the existing correction command. gdiff and gshow request Delta through a per-invocation Git configuration; neither changes .gitconfig. zoxide initializes only if its command exists and a z function is not already defined.
 
@@ -97,7 +97,7 @@ Remove the corresponding marker to disable it on subsequent startups, or set ELK
 
 ## Workspace recovery
 
-The tmux overlay already declares resurrect and continuum, sets a 15-minute save interval, disables pane-content capture and requests restoration of layout. Verify TPM and both plugin directories locally; do not reinstall or replace an existing checkout automatically. The reference VM installed [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect/tree/cff343cf9e81983d3da0c8562b01616f12e8d548) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum/tree/0698e8f4b17d6454c71bf5212895ec055c578da0) at these exact commits under ~/.tmux/plugins. Recovery behavior is not yet validated. Saving and restoring does not preserve live processes, agent execution state, terminal contents, secrets or unsaved editor buffers. Test in an isolated tmux server, not the current working session.
+The tmux overlay already declares resurrect and continuum, sets a 15-minute save interval, disables pane-content capture and requests restoration of layout. Verify TPM and both plugin directories locally; do not reinstall or replace an existing checkout automatically. The reference VM installed [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect/tree/cff343cf9e81983d3da0c8562b01616f12e8d548) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum/tree/0698e8f4b17d6454c71bf5212895ec055c578da0) at these exact commits under ~/.tmux/plugins. An isolated reference VM test saved and recovered two windows and three panes after restarting its private tmux server. The test exposed a missing hostname executable; install the reviewed Arch inetutils package if needed (now included in the desktop inventory). No network services need to be enabled. Continuum's periodic save and client focus recovery still require validation. Saving and restoring does not preserve live processes, agent execution state, terminal contents, secrets or unsaved editor buffers. Test in an isolated tmux server, not the current working session.
 
 ## Acceptance
 
