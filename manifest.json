@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "modules": {
+    "assets": [
+      {
+        "source": "modules/assets/.config/elkashyel/fastfetch/logo.png",
+        "target": ".config/elkashyel/fastfetch/logo.png",
+        "mode": "file"
+      },
+      {
+        "source": "modules/assets/.config/omarchy/themes/elkashyel/backgrounds/01-promised-mountain.png",
+        "target": ".config/omarchy/themes/elkashyel/backgrounds/01-promised-mountain.png",
+        "mode": "file"
+      },
+      {
+        "source": "modules/assets/.config/omarchy/themes/elkashyel/colors.toml",
+        "target": ".config/omarchy/themes/elkashyel/colors.toml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/assets/.config/omarchy/themes/elkashyel/icons.theme",
+        "target": ".config/omarchy/themes/elkashyel/icons.theme",
+        "mode": "file"
+      }
+    ],
+    "presentation": [
+      {
+        "source": "modules/presentation/.config/elkashyel/fastfetch/config.jsonc",
+        "target": ".config/elkashyel/fastfetch/config.jsonc",
+        "mode": "template"
+      },
+      {
+        "source": "modules/presentation/.config/elkashyel/screensaver/shell.qml",
+        "target": ".config/elkashyel/screensaver/shell.qml",
+        "mode": "file"
+      }
+    ],
+    "terminal": [
+      {
+        "source": "modules/terminal/.config/elkashyel/starship.toml",
+        "target": ".config/elkashyel/starship.toml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/terminal/.config/elkashyel/zsh/interactive.zsh",
+        "target": ".config/elkashyel/zsh/interactive.zsh",
+        "mode": "file"
+      }
+    ],
+    "desktop-overlays": [
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/hypr/looknfeel.lua",
+        "target": ".config/elkashyel/overlays/hypr/looknfeel.lua",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/extensions/omarchy-menu.jsonc",
+        "target": ".config/elkashyel/overlays/omarchy/extensions/omarchy-menu.jsonc",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/BarWidget.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/BarWidget.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/DashboardExtras.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/DashboardExtras.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Model.js",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Model.js",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Panel.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Panel.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/WallClock.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/WallClock.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/dashboard-notifications.py",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/dashboard-notifications.py",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/manifest.json",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/manifest.json",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/BarWidget.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/BarWidget.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/Menu.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/Menu.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/MenuModel.js",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/MenuModel.js",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/manifest.json",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/manifest.json",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/Workspaces.qml",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/Workspaces.qml",
+        "mode": "file"
+      },
+      {
+        "source": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/manifest.json",
+        "target": ".config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/manifest.json",
+        "mode": "file"
+      }
+    ],
+    "developer-overlays": [
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/foot/foot.ini",
+        "target": ".config/elkashyel/overlays/foot/foot.ini",
+        "mode": "file"
+      },
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/tmux/tmux.conf",
+        "target": ".config/elkashyel/overlays/tmux/tmux.conf",
+        "mode": "file"
+      },
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/nvim/after/lsp/angularls.lua",
+        "target": ".config/elkashyel/overlays/nvim/after/lsp/angularls.lua",
+        "mode": "file"
+      },
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/keymaps.lua",
+        "target": ".config/elkashyel/overlays/nvim/lua/elkashyel/keymaps.lua",
+        "mode": "file"
+      },
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/options.lua",
+        "target": ".config/elkashyel/overlays/nvim/lua/elkashyel/options.lua",
+        "mode": "file"
+      },
+      {
+        "source": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel.lua",
+        "target": ".config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel.lua",
+        "mode": "file"
+      }
+    ],
+    "ai-overlays": [
+      {
+        "source": "modules/ai-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/claude.lua",
+        "target": ".config/elkashyel/overlays/nvim/lua/elkashyel/claude.lua",
+        "mode": "file"
+      },
+      {
+        "source": "modules/ai-overlays/.config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel-claude.lua",
+        "target": ".config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel-claude.lua",
+        "mode": "file"
+      }
+    ]
+  },
+  "profiles": {
+    "foundation": [
+      "assets",
+      "presentation",
+      "terminal"
+    ],
+    "desktop": [
+      "assets",
+      "presentation",
+      "desktop-overlays"
+    ],
+    "developer": [
+      "terminal",
+      "developer-overlays"
+    ],
+    "ai": [
+      "ai-overlays"
+    ],
+    "full": [
+      "assets",
+      "presentation",
+      "terminal",
+      "desktop-overlays",
+      "developer-overlays",
+      "ai-overlays"
+    ]
+  }
+}
