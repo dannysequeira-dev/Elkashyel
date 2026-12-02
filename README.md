@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-44%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-51%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v9 preview.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v10 preview.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -62,7 +62,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 44 automated tests. The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 51 automated tests. The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -107,7 +107,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Launcher, clock/dashboard and workspaces prototype migration
 - [x] Native About via customized Fastfetch (prototype VM)
 - [ ] Experimental idle screensaver integration — packaged acceptance pending
-- [ ] Reproducible native lockscreen branding and optional display power policy
+- [ ] Experimental exact-version system lockscreen helper — VM acceptance pending
 - [ ] Dependency provisioning and optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration
 - [ ] One-command setup on a clean Omarchy installation
 - [ ] Compatibility matrix, screenshots and release documentation
@@ -119,6 +119,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 
 - [Architecture](docs/architecture.md)
 - [Graphical screensaver and lock display experiment](docs/screensaver.md)
+- [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Prototype capture](docs/prototype-capture.md)
 - [Upstream notice](docs/UPSTREAM-NOTICE.txt)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
