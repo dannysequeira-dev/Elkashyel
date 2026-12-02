@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-70%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-78%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -37,7 +37,7 @@ It is an independent customization project, not a Linux distribution or an offic
 | Terminal | Foot, Zsh, Starship, tmux and graphical Fastfetch |
 | Editor | Neovim / LazyVim overlays, keymaps, language tooling configuration and Claude Code integration |
 | Presentation | Graphical screensaver with opt-in experimental native idle integration; About via native Fastfetch launcher |
-| Dependencies | Experimental separate inventory, exact-version Mise and fnm installation plans, Claude Code and Codex |
+| Dependencies | Experimental separate inventory, exact-version Mise and fnm installation plans, Claude Code, Codex and the productivity profile |
 | Installer | Manifest-driven profiles, explicit activation, SHA-256 ownership checks, persistent transaction history, backups and rollback |
 
 ## Installation profiles
@@ -63,7 +63,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 70 automated tests. The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 78 automated tests (including a Zsh syntax check when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -134,6 +134,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [Graphical screensaver and lock display experiment](docs/screensaver.md)
 - [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Dependency management and AI tools](docs/dependencies.md)
+- [Productivity suite and pinned shell plugins](docs/productivity.md)
 - [Prototype capture](docs/prototype-capture.md)
 - [Upstream notice](docs/UPSTREAM-NOTICE.txt)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
