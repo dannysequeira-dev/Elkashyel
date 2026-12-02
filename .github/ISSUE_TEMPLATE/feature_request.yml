@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an improvement to Elkashyel
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Explain the affected module and intended behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Compatibility and recovery considerations
+      description: Describe potential effects on existing configuration, dependencies and rollback.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

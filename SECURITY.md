@@ -1,0 +1,17 @@
+# Security Policy
+
+## Supported versions
+
+Elkashyel is pre-alpha and has no stable supported release. Security fixes are considered for the current `main` branch on a best-effort basis. Do not rely on the project for production or unattended deployment.
+
+## Reporting a vulnerability
+
+Prefer GitHub's private vulnerability reporting feature in the [Security tab](https://github.com/dannysequeira-dev/Elkashyel/security) if enabled. Otherwise contact the repository owner privately using a contact method on their [GitHub profile](https://github.com/dannysequeira-dev), if available. Do not open a public issue containing exploit details, credentials or personal data. If no private route is available, request one without revealing vulnerability details.
+
+Include the affected commit, component, Omarchy version, reproduction in an isolated environment, impact and any proposed mitigation. Redact secrets, backup contents and identifying data. Avoid testing against other people's machines or accounts.
+
+There is no guaranteed response SLA. Please coordinate disclosure with the maintainer and allow reasonable time for remediation.
+
+## Security boundaries
+
+The installer is intended to run as an unprivileged user. Existing Omarchy authentication, session lock, boot and update mechanisms should remain intact. Backups and rollback reduce risk but are not a substitute for system backups. Do not upload `~/.local/state/elkashyel/`, which may contain original configuration contents.

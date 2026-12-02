@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem in Elkashyel
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Do not report security vulnerabilities here. See SECURITY.md. Redact secrets and personal paths.
+  - type: input
+    id: version
+    attributes:
+      label: Elkashyel commit
+      placeholder: git rev-parse HEAD
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Omarchy, Hyprland, Quickshell, Python versions and VM or physical hardware.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the component, exact commands and whether --apply was used.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Sanitized logs and dry-run output
+      description: Never attach private backups, credentials or entire home directories.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched for existing issues.
+          required: true
+        - label: I removed sensitive information.
+          required: true
