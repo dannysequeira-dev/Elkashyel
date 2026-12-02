@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-51%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-55%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -62,7 +62,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 51 automated tests. The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 55 automated tests. The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
