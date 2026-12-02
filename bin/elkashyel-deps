@@ -21,7 +21,7 @@ COMMANDS = {
     "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
     "developer": ("make", "gcc", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
-    "containers": ("docker",),
+    "containers": ("docker", "docker-compose"),
     "ai": ("claude", "codex"),
     "ignideck": ("ignideck",),
 }
@@ -95,14 +95,36 @@ def inventory(groups):
     }
 
 
+# PATH presence suggests an alternative provider, not verified package integrity.
+ALTERNATIVE_COMMANDS = {
+    "github-cli": "gh", "mise": "mise",
+    "git": "git", "curl": "curl", "jq": "jq", "unzip": "unzip",
+    "ripgrep": "rg", "fd": "fd", "python": "python3",
+    "foot": "foot", "zsh": "zsh", "starship": "starship",
+    "tmux": "tmux", "fastfetch": "fastfetch", "neovim": "nvim",
+    "docker": "docker", "docker-compose": "docker-compose",
+}
+
+
 def plan(groups, pins, found):
-    missing = [p for p, status in found["packages"].items() if status == "missing"]
+    missing = []
+    alternative = []
+    for name, status in found["packages"].items():
+        if status != "missing":
+            continue
+        command = ALTERNATIVE_COMMANDS.get(name)
+        if command and found["commands"].get(command) == "on-path":
+            alternative.append(name)
+        else:
+            missing.append(name)
     unknown = [p for p, status in found["packages"].items() if status == "unknown"]
     tools = [backend + "@" + pins[name] for name, (group, backend) in TOOLS.items() if name in pins]
     unpinned = [name for name, (group, _) in TOOLS.items() if group in groups and name not in pins]
     manual = []
+    if alternative:
+        manual.append("Existing command providers outside Pacman; inspect provenance before replacing: " + ", ".join(alternative))
     if missing:
-        manual.append("Review package upgrades with Omarchy first; Arch command (not executed): sudo pacman -Syu --needed " + " ".join(missing))
+        manual.append("Missing package candidates (review with Omarchy; no upgrade command generated): " + ", ".join(missing))
     if unknown:
         manual.append("Pacman inventory unavailable; review system packages manually.")
     if "desktop" in groups:
@@ -114,7 +136,8 @@ def plan(groups, pins, found):
         manual.append("Codex: exact npm release via mise; login and sandbox configuration are manual.")
     if "ignideck" in groups:
         manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate provisioning phase).")
-    return {"groups": list(groups), **found, "pins": pins, "unpinned": unpinned,
+    return {"groups": list(groups), **found, "alternative_providers": alternative,
+            "missing_package_candidates": missing, "pins": pins, "unpinned": unpinned,
             "mise_install": ["mise", "install", *tools] if tools else [],
             "manual": manual}
 
