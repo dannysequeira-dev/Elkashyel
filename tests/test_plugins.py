@@ -60,6 +60,46 @@ class PluginTests(unittest.TestCase):
                 git.assert_not_called()
 
     @unittest.skipUnless(shutil.which("zsh"), "Zsh not installed")
+    def test_completion_precedence_preserves_native_widget(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            plugin = home / ".local/share/elkashyel/plugins/fzf-tab/fzf-tab.plugin.zsh"
+            plugin.parent.mkdir(parents=True)
+            plugin.write_text(
+                'typeset -g _ftb_orig_widget="${${$(builtin bindkey "^I")##* }}"\n'
+                'zle -N fzf-tab-complete _stub_complete\n'
+                '_stub_complete() { :; }\n'
+            )
+            source = (ROOT / "modules/terminal/.config/elkashyel/zsh/interactive.zsh").read_text()
+            start = source.index("    # Omarchy may defer compinit")
+            end = source.index("\nfi\n\nif (( $+commands[zoxide]", start)
+            # Exercise only the completion block; no actual third-party
+            # startup hooks, credentials, runtimes or network access.
+            snippet = source[start:end]
+            script = """
+set -e
+bindkey -e
+_omarchy-route-complete-or-expand() { :; }
+zle -N _omarchy-route-complete-or-expand
+_omarchy-bind-tab-completion() { bindkey '^I' _omarchy-route-complete-or-expand; }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _omarchy-bind-tab-completion
+""" + snippet + """
+[[ $_ftb_orig_widget == _omarchy-route-complete-or-expand ]]
+(( $+functions[compdef] ))
+for hook in $precmd_functions; do "$hook"; done
+[[ $(bindkey -M emacs '^I') == *' fzf-tab-complete' ]]
+unset _ftb_orig_widget
+for hook in $precmd_functions; do "$hook"; done
+[[ $(bindkey -M emacs '^I') == *' _omarchy-route-complete-or-expand' ]]
+"""
+            result = subprocess.run(["zsh", "-f", "-c", script],
+                                    env=dict(os.environ, HOME=tmp),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("zsh"), "Zsh not installed")
     def test_zsh_overlay_parses(self):
         subprocess.run(["zsh", "-n", str(ROOT / "modules/terminal/.config/elkashyel/zsh/interactive.zsh")], check=True)
 
