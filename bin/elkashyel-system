@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import stat
 import subprocess
@@ -17,6 +16,8 @@ import time
 
 PACKAGE = "try-omarchy-runtime"
 VERSION = "4.5.0-15"
+UPSTREAM_REVISION = "ac2690cd7be4f47e4a255f5e2e78d904d436b068"
+PINNED_DESCRIPTION = "Pinned Basecamp Omarchy runtime " + UPSTREAM_REVISION + " for the Try Omarchy guest"
 LOCK_DIR = Path("/usr/share/omarchy/shell/plugins/lock")
 STATE = Path("/var/lib/elkashyel/system-v10")
 MTREE = Path("/var/lib/pacman/local") / (PACKAGE + "-" + VERSION) / "mtree"
@@ -122,8 +123,7 @@ def patch(component, original):
     text = original.decode("utf-8")
     if component == "display":
         return replace_once(text, DISPLAY_OLD, DISPLAY_NEW).encode()
-    if not re.search(r"(?m)^import Quickshell(?:\s|$)", text):
-        raise ValueError("Expected Quickshell import")
+    text = replace_once(text, "import QtQuick\n", "import QtQuick\nimport Quickshell\n")
     for old, new in VISUAL:
         text = replace_once(text, old, new)
     return replace_once(text, ANCHOR, PRESENTATION + ANCHOR).encode()
@@ -140,6 +140,8 @@ def reverse(component, current):
     if text[start-1:start] != "\n" or text[stop:stop+2] != "\n\n":
         raise ValueError("Unexpected presentation boundary")
     text = text[:start-1] + text[stop+2:]
+    if "import QtQuick\nimport Quickshell\n" in text:
+        text = replace_once(text, "import QtQuick\nimport Quickshell\n", "import QtQuick\n")
     for old, new in reversed(VISUAL):
         text = replace_once(text, new, old)
     return text.encode()
@@ -177,7 +179,29 @@ def read_regular(path):
     return path.read_bytes()
 
 
-def package_check(component):
+def verify_package_metadata(component, path, allow_missing_mtree):
+    # Only this exact unsigned guest package is eligible for the explicit exception.
+    # ORIGINAL hashes were independently matched to upstream at UPSTREAM_REVISION.
+    try:
+        raw = read_regular(MTREE)
+    except FileNotFoundError:
+        if not allow_missing_mtree:
+            raise ValueError("Package mtree absent; review upstream pin and use --allow-missing-mtree only on the known Try Omarchy guest")
+        desc = read_regular(MTREE.parent / "desc").decode("utf-8")
+        if "\n%DESC%\n" + PINNED_DESCRIPTION + "\n" not in "\n" + desc:
+            raise ValueError("Unexpected package revision description")
+        print("WARNING: mtree absent; using reviewed upstream SHA-256 pins, not package signature validation")
+        return "upstream-pin"
+    metadata = gzip.decompress(raw).decode("utf-8")
+    wanted = "./" + str(path).lstrip("/")
+    matches = [shlex.split(line) for line in metadata.splitlines()
+               if line.startswith(wanted + " ")]
+    if len(matches) != 1 or "sha256digest=" + ORIGINAL[component] not in matches[0]:
+        raise ValueError("Installed package metadata does not confirm original hash")
+    return "mtree"
+
+
+def package_check(component, allow_missing_mtree=False):
     if Path("/var/lib/pacman/db.lck").exists():
         raise ValueError("Pacman transaction in progress")
     path = LOCK_DIR / FILES[component]
@@ -186,14 +210,8 @@ def package_check(component):
     owner = subprocess.check_output(["/usr/bin/pacman", "-Qoq", str(path)], text=True).strip()
     if query != PACKAGE + " " + VERSION or owner != PACKAGE:
         raise ValueError("Unsupported installed package/version")
-    # Installed package metadata, not a network signature verification.
-    metadata = gzip.decompress(read_regular(MTREE)).decode("utf-8")
-    wanted = "./" + str(path).lstrip("/")
-    matches = [shlex.split(line) for line in metadata.splitlines()
-               if line.startswith(wanted + " ")]
-    if len(matches) != 1 or "sha256digest=" + ORIGINAL[component] not in matches[0]:
-        raise ValueError("Installed package metadata does not confirm original hash")
-    return path
+    evidence = verify_package_metadata(component, path, allow_missing_mtree)
+    return path, evidence
 
 
 def sync_dir(path):
@@ -246,8 +264,8 @@ def pack(value):
     return base64.b64encode(value).decode("ascii")
 
 
-def write_target(component, expected, desired):
-    path = package_check(component)
+def write_target(component, expected, desired, allow_missing_mtree=False):
+    path, _ = package_check(component, allow_missing_mtree)
     if read_regular(path) != expected:
         raise ValueError("Concurrent system modification")
     classify(component, desired)
@@ -264,6 +282,8 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     parser.add_argument("--confirm-unlocked", action="store_true",
                         help="confirm all affected sessions are unlocked; no concurrent package updates")
+    parser.add_argument("--allow-missing-mtree", action="store_true",
+                        help="explicitly accept the exact upstream-pinned guest without mtree")
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise ValueError("Run with sudo /usr/bin/python3 -I")
@@ -294,12 +314,12 @@ def main():
     pending = [(path, tx) for path, tx in history if tx["status"] in ("pending", "rolling_back")]
     if len(pending) > 1:
         raise ValueError("Multiple unfinished transactions")
-    target = package_check(component)
+    target, evidence = package_check(component, args.allow_missing_mtree)
     current = read_regular(target)
     status, original = classify(component, current)
     print(component, status, digest(current))
     if args.command == "doctor":
-        print("Installed package metadata matches original hash; pending:", len(pending))
+        print("Original SHA-256 verified; evidence:", evidence, "; pending:", len(pending))
         return
     if args.command == "rollback":
         candidates = pending or [(path, tx) for path, tx in history if tx["status"] == "committed"]
@@ -318,7 +338,7 @@ def main():
             tx["status"] = "rolling_back"
             journal_write(path, tx)
             if current != before:
-                write_target(component, current, before)
+                write_target(component, current, before, args.allow_missing_mtree)
             tx["status"] = "rolled_back"
             journal_write(path, tx)
         return
@@ -336,7 +356,7 @@ def main():
     tx = {"component": component, "command": args.command, "status": "pending",
           "before": pack(current), "after": pack(desired)}
     journal_write(path, tx)
-    write_target(component, current, desired)
+    write_target(component, current, desired, args.allow_missing_mtree)
     tx["status"] = "committed"
     journal_write(path, tx)
     print("Committed:", path.stem, "; no shell reload")
