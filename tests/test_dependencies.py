@@ -132,6 +132,18 @@ class DependencyTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 deps.parse_pins(["node=" + version], deps.select(["developer"]))
 
+    def test_container_inventory_covers_plugins_and_preserves_privilege_boundary(self):
+        groups = deps.select(["containers"])
+        self.assertIn("docker-buildx", deps.PACKAGES["containers"])
+        self.assertIn("lazydocker", deps.COMMANDS["containers"])
+        self.assertNotIn("docker-buildx", deps.COMMANDS["containers"])
+        result = deps.plan(groups, {}, {"packages": {"docker-buildx": "missing"},
+                                       "commands": {}})
+        self.assertEqual(result["missing_package_candidates"], ["docker-buildx"])
+        self.assertEqual(result["mise_install"], [])
+        self.assertEqual(result["fnm_install"], [])
+        self.assertTrue(any("Rootless" in line for line in result["manual"]))
+
     def test_root_is_refused_even_for_plan(self):
         with patch.object(deps.os, "geteuid", return_value=0), \
              patch("sys.argv", ["elkashyel-deps", "doctor"]), \
