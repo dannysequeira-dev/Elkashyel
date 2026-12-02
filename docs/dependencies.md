@@ -9,7 +9,7 @@ These are dependency profiles, not the existing five configuration staging profi
 | Profile | Scope |
 | --- | --- |
 | foundation / desktop | Git and CLI utilities; terminal, editor and existing Omarchy runtime |
-| developer | Base tools, compiler prerequisites, Node.js, Python, Java, Go, Rust, .NET and pnpm |
+| developer | Base tools, compiler prerequisites, fnm, Node.js, Python, Java, Go, Rust, .NET and pnpm |
 | containers | Docker and Docker Compose packages |
 | ai | Developer prerequisites, Claude Code and OpenAI Codex CLI |
 | full | Base, desktop, developer, containers and both coding agents |
@@ -28,25 +28,50 @@ The package inventory queries the local Pacman database without synchronization 
 
 ## Exact user tool versions
 
-Mise manages user runtime versions rather than replacing system Python or global packages. Supply an explicit release for each desired tool. Examples below demonstrate the syntax, not an approved workstation lockfile or a claim that these example releases are suitable.
+Mise manages most user tools; fnm is the preferred development Node version manager. Omarchy's separate Mise Node installation stays intact. Supply an explicit release for each desired tool. Examples below demonstrate the syntax, not an approved workstation lockfile or a claim that these example releases are suitable.
 
 ```bash
 python3 bin/elkashyel-deps install --profile developer --pin node=24.0.0 --dry-run
 ```
 
-After reviewing the selected release, add `--apply` instead of `--dry-run` to execute the planned `mise install` command. Existing user Mise configuration and installation sources must be trusted by the operator. Mise handles installation and reuse; the helper does not force reinstalls or update global defaults. Activation is separate (`mise use` or `mise exec` with a reviewed version). Network access may be required for an actual installation.
+After reviewing the selected release, add `--apply` instead of `--dry-run` to execute the planned `mise install` or `fnm install` command. Existing user Mise configuration and installation sources must be trusted by the operator. Mise handles installation and reuse; the helper does not force reinstalls or update global defaults. Activation is separate (`mise use` or `mise exec` with a reviewed version). Network access may be required for an actual installation.
 
-Pins can also be supplied through `--pins-file <path>`, a JSON object mapping tool names to exact release strings. Duplicate or out-of-profile keys, moving aliases, arbitrary backend identifiers and unsafe version strings are refused. Accepted keys are node, python, java, go, rust, dotnet, pnpm and codex. Actual version availability, Java vendor syntax, runtime build requirements and third-party installer support must be verified by Mise; a syntactically valid release string is not proof of availability.
+Pins can also be supplied through `--pins-file <path>`, a JSON object mapping tool names to exact release strings. Duplicate or out-of-profile keys, moving aliases, arbitrary backend identifiers and unsafe version strings are refused. Accepted keys are fnm, node, python, java, go, rust, dotnet, pnpm and codex. Actual version availability, Java vendor syntax, runtime build requirements and third-party installer support must be verified by Mise; a syntactically valid release string is not proof of availability.
 
 The reference VM uses Mise 2026.10.25 and Omarchy-managed rolling gh, Node, Claude Code and Codex. The agent wrappers can lazily download or update their tools even on a version query. Preserve the upstream configuration and do not invoke wrappers as part of a read-only inventory.
 
-The sanitized observed versions are recorded in [toolchains.json](../manifests/toolchains.json), which is an inventory, not a lockfile. [development-pins.json](../manifests/development-pins.json) proposes Node 24.23.0 (LTS), .NET SDK 10.0.404 (LTS), and pnpm 12.25.1 for installation testing. Node 26 is also LTS; Node 24 is a separate compatibility choice, not a replacement for Omarchy's runtime. The system Python, Java, Go and Rust remain untouched; independent pins for them may be added per project. These three candidate releases were checked against [Node's release index](https://nodejs.org/download/release/v24.23.0/), [Microsoft's .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [pnpm release notes](https://github.com/pnpm/pnpm/releases/tag/v12.25.1), but have not yet been installed through the helper on the VM.
+The sanitized observed versions are recorded in [toolchains.json](../manifests/toolchains.json), which is an inventory, not a lockfile. [development-pins.json](../manifests/development-pins.json) proposes Node 24.23.0 (LTS), .NET SDK 10.0.404 (LTS), and pnpm 12.25.1 for installation testing. Node 24 is a separate compatibility choice, not a replacement for Omarchy's runtime. The system Python, Java, Go and Rust remain untouched; independent pins for them may be added per project. These three candidate releases were checked against [Node's release index](https://nodejs.org/download/release/v24.23.0/), [Microsoft's .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [pnpm release notes](https://github.com/pnpm/pnpm/releases/tag/v12.25.1), but have not yet been installed through the helper on the VM.
 
 ```bash
 python3 bin/elkashyel-deps install --profile developer --pins-file manifests/development-pins.json --dry-run
 ```
 
-After reviewing the plan, install the exact candidates explicitly. Prefer testing each tool independently before the combined install. The native pnpm backend does not require a separate npm install. Verify backend availability with the installed Mise registry; the helper does not override local locked-mode policy or minimum release age. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
+After reviewing the plan, install the exact candidates explicitly. Prefer testing each tool independently before the combined install. The native pnpm backend does not require a separate npm install. Verify backend availability with the installed Mise registry; the helper does not override local locked-mode policy or minimum release age. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise or fnm partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
+
+## fnm and Node development sessions
+
+Bootstrap fnm independently using the pinned upstream release [v1.39.0](https://github.com/Schniz/fnm/releases/tag/v1.39.0):
+
+```bash
+python3 bin/elkashyel-deps install --profile developer --pin fnm=1.39.0 --dry-run
+python3 bin/elkashyel-deps install --profile developer --pin fnm=1.39.0 --apply
+mise exec aqua:Schniz/fnm@1.39.0 -- fnm --version
+mise exec aqua:Schniz/fnm@1.39.0 -- python3 bin/elkashyel-deps install --profile developer --pin node=24.23.0 --apply
+mise exec aqua:Schniz/fnm@1.39.0 -- fnm exec --using=24.23.0 node --version
+```
+
+Run these from the repository root. The planner refuses to execute Node installation if fnm is not already visible on PATH, even if the plan also pins fnm. This is deliberately a two-step bootstrap. The helper does not edit shell startup files or select a global Node version; fnm itself may create a default alias on the first installation.
+
+For an isolated interactive development shell, start from the repository root with:
+
+```bash
+mise exec aqua:Schniz/fnm@1.39.0 -- zsh -f
+eval "$(fnm env --shell zsh --use-on-cd --resolve-engines=false)"
+fnm use 24.23.0
+node --version
+```
+
+Use exact `.node-version` or `.nvmrc` in projects. Exit this shell to return to the original Omarchy session. Do not add competing automatic hooks to global startup files until their interaction with Mise's PATH hooks is tested; persistent shell integration is a separate acceptance gate. The isolated shell intentionally skips normal Zsh user configuration.
 
 ## AI tools
 
