@@ -494,5 +494,71 @@ class InstallerTests(unittest.TestCase):
         self.run_cli('deactivate','--component','shell','--apply',success=False)
         self.assertTrue((base/'plugins/elkashyel.clock/manifest.json').exists())
 
+
+    def test_screensaver_activation_and_deactivation(self):
+        self.run_cli('install', '--apply')
+        profile = self.home/'.bash_profile'
+        original = b'# user profile\n'
+        profile.write_bytes(original)
+        profile.chmod(0o640)
+        base = self.home/'.config/elkashyel/screensaver'
+        renderer = base/'org.omarchy.screensaver/shell.qml'
+        self.run_cli('activate', '--component', 'screensaver', '--dry-run')
+        self.assertFalse(renderer.exists())
+        self.assertEqual(profile.read_bytes(), original)
+        self.run_cli('activate', '--component', 'screensaver', '--apply')
+        self.assertIn('FloatingWindow {', renderer.read_text())
+        self.assertIn('fullscreen: true', renderer.read_text())
+        self.assertNotIn('WlrLayershell.', renderer.read_text())
+        self.assertIn('omarchy-launch-screensaver()', profile.read_text())
+        self.assertEqual(stat.S_IMODE(profile.stat().st_mode), 0o640)
+        subprocess.run(['bash', '-n', str(base/'launch')], check=True)
+        self.assertIn('Already active', self.run_cli('activate', '--component', 'screensaver'))
+        self.run_cli('deactivate', '--component', 'screensaver', '--apply')
+        self.assertEqual(profile.read_bytes(), original)
+        self.assertFalse(renderer.exists())
+        self.assertFalse((base/'launch').exists())
+
+    def test_screensaver_refuses_hook_and_missing_profile(self):
+        self.run_cli('install', '--apply')
+        self.run_cli('activate', '--component', 'screensaver', '--apply', success=False)
+        profile = self.home/'.bash_profile'
+        profile.write_text('# BEGIN ELKASHYEL IDLE PREVIEW\n')
+        self.run_cli('activate', '--component', 'screensaver', '--apply', success=False)
+        self.assertEqual(profile.read_text(), '# BEGIN ELKASHYEL IDLE PREVIEW\n')
+
+    def test_screensaver_refuses_modified_source_and_destination(self):
+        self.run_cli('install', '--apply')
+        (self.home/'.bash_profile').write_text('# original\n')
+        base = self.home/'.config/elkashyel/screensaver'
+        source = base/'shell.qml'
+        original = source.read_bytes()
+        source.write_bytes(original + b' ')
+        self.run_cli('activate', '--component', 'screensaver', '--apply', success=False)
+        source.write_bytes(original)
+        (base/'launch').write_text('user-owned')
+        self.run_cli('activate', '--component', 'screensaver', '--apply', success=False)
+        self.assertEqual((base/'launch').read_text(), 'user-owned')
+
+    def test_screensaver_rollback_and_conflict(self):
+        self.run_cli('install', '--apply')
+        profile = self.home/'.bash_profile'
+        profile.write_text('# original\n')
+        self.run_cli('activate', '--component', 'screensaver', '--apply')
+        self.run_cli('rollback', '--apply')
+        self.assertEqual(profile.read_text(), '# original\n')
+        self.run_cli('activate', '--component', 'screensaver', '--apply')
+        profile.write_text(profile.read_text() + '# user edit\n')
+        self.run_cli('deactivate', '--component', 'screensaver', '--apply', success=False)
+        self.assertTrue((self.home/'.config/elkashyel/screensaver/launch').exists())
+
+    def test_screensaver_refuses_symlink_profile(self):
+        self.run_cli('install', '--apply')
+        target = self.home/'other-profile'
+        target.write_text('# other\n')
+        (self.home/'.bash_profile').symlink_to(target)
+        self.run_cli('activate', '--component', 'screensaver', '--apply', success=False)
+        self.assertEqual(target.read_text(), '# other\n')
+
 if __name__ == '__main__':
     unittest.main()
