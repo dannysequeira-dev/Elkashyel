@@ -1,0 +1,28 @@
+name: Installer CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer-tests:
+    name: Installer tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify unprivileged execution
+        run: test "$(id -u)" -ne 0
+      - name: Python version
+        run: python3 --version
+      - name: Run installer unit tests
+        run: python3 -m unittest discover -s tests -v
