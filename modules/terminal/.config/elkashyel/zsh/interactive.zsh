@@ -138,7 +138,8 @@ if [[ "${ELKASHYEL_ENABLE_ATUIN:-0}" == 1 ]] &&
     export ATUIN_AUTO_SYNC=false ATUIN_UPDATE_CHECK=false
     export ATUIN_ENTER_ACCEPT=false ATUIN_SECRETS_FILTER=true
     export ATUIN_NOBIND=true
-    if _elkashyel_atuin_init="$(atuin init zsh --disable-up-arrow --disable-ai)"; then
+    # ATUIN_NOBIND preserves FZF and avoids version-specific init flags.
+    if _elkashyel_atuin_init="$(atuin init zsh)"; then
         eval "$_elkashyel_atuin_init"
         if (( $+widgets[atuin-search] )); then
             bindkey -M emacs '^R' atuin-search
