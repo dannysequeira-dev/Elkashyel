@@ -45,10 +45,10 @@
       "provider": "Omarchy Mise lazy rolling"
     },
     "dotnet": {
-      "status": "not-on-path"
+      "status": "installed via Mise; default activation not validated"
     },
     "pnpm": {
-      "status": "not-on-path"
+      "status": "installed via Mise; default activation not validated"
     },
     "docker": {
       "status": "not-on-path"
@@ -58,6 +58,28 @@
     },
     "ignideck": {
       "status": "not-on-path"
+    }
+  },
+  "development_installations": {
+    "fnm": {
+      "version": "1.39.0",
+      "provider": "Mise aqua:Schniz/fnm",
+      "validation": "installed and version verified"
+    },
+    "node": {
+      "version": "24.23.0",
+      "provider": "fnm",
+      "validation": "installed; fnm exec and isolated Zsh verified"
+    },
+    "pnpm": {
+      "version": "12.25.1",
+      "provider": "Mise aqua:pnpm/pnpm",
+      "validation": "installation reported successful; execution check pending"
+    },
+    "dotnet": {
+      "version": "10.0.404",
+      "provider": "Mise core:dotnet",
+      "validation": "installation reported successful; execution check pending"
     }
   }
 }
