@@ -133,10 +133,12 @@ if (( $+commands[zoxide] && ! $+functions[z] )); then
 fi
 
 # These hooks are opt-in: existing history and approved .envrc files are sensitive.
-if [[ "${ELKASHYEL_ENABLE_ATUIN:-0}" == 1 ]] &&
+if [[ "${ELKASHYEL_ENABLE_ATUIN:-0}" == 1 ||
+      ( -z "${ELKASHYEL_ENABLE_ATUIN:-}" && -f "$HOME/.config/elkashyel/enable-atuin" ) ]] &&
    (( $+commands[atuin] && ! $+_elkashyel_atuin_loaded )); then
     export ATUIN_AUTO_SYNC=false ATUIN_UPDATE_CHECK=false
     export ATUIN_ENTER_ACCEPT=false ATUIN_SECRETS_FILTER=true
+    export ATUIN_DAEMON_ENABLED=false ATUIN_OUTPUT_ENABLED=false
     export ATUIN_NOBIND=true
     # ATUIN_NOBIND preserves FZF and avoids version-specific init flags.
     if _elkashyel_atuin_init="$(atuin init zsh)"; then
@@ -150,12 +152,23 @@ if [[ "${ELKASHYEL_ENABLE_ATUIN:-0}" == 1 ]] &&
     fi
     unset _elkashyel_atuin_init
 fi
-if [[ "${ELKASHYEL_ENABLE_DIRENV:-0}" == 1 ]] &&
+if [[ "${ELKASHYEL_ENABLE_DIRENV:-0}" == 1 ||
+      ( -z "${ELKASHYEL_ENABLE_DIRENV:-}" && -f "$HOME/.config/elkashyel/enable-direnv" ) ]] &&
    (( $+commands[direnv] && ! $+_elkashyel_direnv_loaded )); then
     _elkashyel_direnv_init="$(direnv hook zsh)" &&
         eval "$_elkashyel_direnv_init" &&
         typeset -g _elkashyel_direnv_loaded=1
     unset _elkashyel_direnv_init
+fi
+
+# fnm manages project Node versions after the native Mise startup.
+# A working, explicitly configured fnm is required; do not install runtimes here.
+if [[ "${ELKASHYEL_ENABLE_FNM:-1}" == 1 ]] &&
+   (( $+commands[fnm] && ! $+functions[_fnm_autoload_hook] )); then
+    if _elkashyel_fnm_init="$(fnm env --shell zsh --use-on-cd --resolve-engines=false 2>/dev/null)"; then
+        eval "$_elkashyel_fnm_init"
+    fi
+    unset _elkashyel_fnm_init
 fi
 
 # Prompt
