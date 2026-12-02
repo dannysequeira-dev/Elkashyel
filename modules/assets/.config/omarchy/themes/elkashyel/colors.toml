@@ -1,0 +1,58 @@
+mode = "dark"
+
+# Elkashyel & Gold
+accent = "#D4A94D"
+cursor = "#89B4FA"
+selection = "#2C4565"
+muted = "#586D8D"
+
+# Backgrounds
+background = "#080E1C"
+dark_background = "#060B15"
+darker_background = "#040810"
+lighter_background = "#1C2942"
+
+# Foregrounds
+foreground = "#E2E8F5"
+dark_foreground = "#8293B0"
+light_foreground = "#BACBE3"
+bright_foreground = "#F1F5FC"
+
+selection_foreground = "#E2E8F5"
+selection_background = "#2C4565"
+
+# Semantic colors
+red = "#F38BA8"
+yellow = "#D4A94D"
+orange = "#C99056"
+green = "#A6E3A1"
+cyan = "#7DD3FC"
+blue = "#89B4FA"
+magenta = "#B4BEFE"
+brown = "#A67C2E"
+
+bright_red = "#FFA3BA"
+bright_yellow = "#E0B85C"
+bright_green = "#B9F2B0"
+bright_cyan = "#A5E8FF"
+bright_blue = "#A5C7FF"
+bright_magenta = "#C9CEFF"
+
+# ANSI colors
+color0 = "#080E1C"
+color1 = "#F38BA8"
+color2 = "#A6E3A1"
+color3 = "#D4A94D"
+color4 = "#89B4FA"
+color5 = "#B4BEFE"
+color6 = "#7DD3FC"
+color7 = "#BACBE3"
+
+color8 = "#586D8D"
+color9 = "#FFA3BA"
+color10 = "#B9F2B0"
+color11 = "#E0B85C"
+color12 = "#A5C7FF"
+color13 = "#C9CEFF"
+color14 = "#A5E8FF"
+color15 = "#F1F5FC"

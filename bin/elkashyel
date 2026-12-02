@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""Pre-alpha, user-owned file installer. No system changes or activation."""
+import argparse
+import base64
+import stat
+import time
+import uuid
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+HOME = Path.home().resolve()
+STATE = HOME / '.local/state/elkashyel'
+RECEIPT = STATE / 'receipt.json'
+JOURNAL = STATE / "transactions"
+BACKUPS = STATE / "backups"
+ACTIVATION = STATE / "activation.json"
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def safe(base, rel):
+    part = Path(rel)
+    if part.is_absolute() or '..' in part.parts or not part.parts:
+        raise ValueError('Unsafe path: ' + rel)
+    path = base / part
+    for node in [path, *path.parents]:
+        if node == base:
+            break
+        if node.is_symlink():
+            raise ValueError('Symlink refused: ' + str(node))
+    return path
+
+def read(path):
+    if path.exists():
+        if not path.is_file():
+            raise ValueError('Not a regular file: ' + str(path))
+        return path.read_bytes()
+    return None
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def atomic(path, data, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if data is None:
+        path.unlink(missing_ok=True)
+        sync_dir(path.parent)
+        return
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.elkashyel-')
+    try:
+        with os.fdopen(fd, 'wb') as handle:
+            os.fchmod(handle.fileno(), mode)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        sync_dir(path.parent)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+def snapshot(path):
+    data = read(path)
+    if data is None:
+        return None
+    return {"data": base64.b64encode(data).decode("ascii"),
+            "mode": stat.S_IMODE(path.stat().st_mode)}
+
+
+def contents(value):
+    return None if value is None else base64.b64decode(value["data"], validate=True)
+
+
+def entry_path(rel):
+    # Only user-owned configuration and the receipt are eligible.
+    if rel in {str(RECEIPT.relative_to(HOME)), str(ACTIVATION.relative_to(HOME)), ".zshrc"}:
+        return safe(HOME, rel)
+    if not (rel.startswith(".config/") or rel.startswith(".local/bin/")):
+        raise ValueError("Unexpected managed path: " + rel)
+    return safe(HOME, rel)
+
+
+def write_json(path, value):
+    atomic(path, (json.dumps(value, indent=2) + "\n").encode())
+
+
+def unique_id():
+    return f"{time.time_ns():020d}-{uuid.uuid4().hex[:12]}"
+
+
+def records():
+    safe(HOME, str(JOURNAL.relative_to(HOME)))
+    if not JOURNAL.exists():
+        return []
+    result = []
+    for path in sorted(JOURNAL.glob("*.json")):
+        safe(HOME, str(path.relative_to(HOME)))
+        data = json.loads(path.read_text())
+        if data.get("schema") != 1 or data.get("id") != path.stem or data.get("status") not in {"pending", "committed", "rolling_back", "rolled_back"}:
+            raise ValueError("Invalid transaction: " + path.name)
+        result.append((path, data))
+    return result
+
+
+def restore(path, value):
+    if value is None:
+        if path.exists():
+            atomic(path, None)
+    else:
+        atomic(path, contents(value), value["mode"])
+
+
+def rollback(path, tx, apply):
+    # Interrupted transactions can contain any mixture of before/after states.
+    # A completed transaction must match its recorded post-state exactly.
+    partial = tx["status"] in {"pending", "rolling_back"}
+    for rel, change in tx["entries"].items():
+        current = snapshot(entry_path(rel))
+        allowed = [change["after"], change["before"]] if partial else [change["after"]]
+        if current not in allowed:
+            raise ValueError("Rollback conflict; file changed: " + rel)
+    print("ROLLBACK", tx["id"], len(tx["entries"]), "entries")
+    if not apply:
+        print("Plan only")
+        return
+    tx["status"] = "rolling_back"
+    write_json(path, tx)
+    for rel, change in reversed(list(tx["entries"].items())):
+        target = entry_path(rel)
+        current = snapshot(target)
+        if current not in [change["before"], change["after"]]:
+            raise ValueError("Concurrent rollback modification: " + rel)
+        if current != change["before"]:
+            restore(target, change["before"])
+    tx["status"] = "rolled_back"
+    write_json(path, tx)
+    print("Rollback complete. No desktop reload or activation performed.")
+
+
+def commit_changes(changes, command):
+    tx = {"schema": 1, "id": unique_id(), "command": command,
+          "status": "pending", "entries": changes}
+    path = safe(HOME, str((JOURNAL / (tx["id"] + ".json")).relative_to(HOME)))
+    write_json(path, tx)
+    sync_dir(STATE)
+    # Record is durable before applying any configuration changes.
+    # Leave it pending on interruption; rollback can resume safely.
+    for rel, change in changes.items():
+        target = entry_path(rel)
+        if snapshot(target) != change["before"]:
+            raise ValueError("Concurrent modification: " + rel)
+        restore(target, change["after"])
+    tx["status"] = "committed"
+    write_json(path, tx)
+    print("Transaction:", tx["id"])
+    print("Complete. No automatic desktop reload performed.")
+
+
+
+def packed(data, mode=0o600):
+    return {"data": base64.b64encode(data).decode("ascii"), "mode": mode}
+
+
+def activation_state():
+    value = snapshot(entry_path(str(ACTIVATION.relative_to(HOME))))
+    state = json.loads(contents(value)) if value else {}
+    if not isinstance(state, dict) or set(state) - {"fastfetch", "zsh", "foot", "tmux", "nvim", "hyprland", "shell"}:
+        raise ValueError("Invalid activation state")
+    return value, state
+
+
+# A single transaction migrates the editor and its Claude integration together.
+NVIM_FILES = (
+    'lua/elkashyel/options.lua', 'lua/elkashyel/keymaps.lua',
+    'lua/elkashyel/claude.lua', 'lua/plugins/zz-elkashyel.lua',
+    'lua/plugins/zz-elkashyel-claude.lua', 'after/lsp/angularls.lua',
+)
+NVIM_LEGACY = {
+    'lua/plugins/zz-midnight-azure.lua': '24eb8031832acf093a9a5abe2f35993c7fddb7a470f1cc9faba0439f3ed67438',
+    'lua/plugins/zz-midnight-azure-claude.lua': '46aeb08206d09b378c39738eb947beb099196ae144f84bcb58c66c66cdfa237f',
+}
+NVIM_EXTRAS = {'ai.claudecode', 'editor.neo-tree', 'lang.angular'}
+
+
+def nvim_hook(old, name):
+    legacy = ('require("midnight_azure.' + name + '")').encode()
+    current = ('require("elkashyel.' + name + '")').encode()
+    lines = old.splitlines(keepends=True)
+    matches = [i for i, line in enumerate(lines) if b'midnight_azure.' in line and not line.lstrip().startswith(b'--')]
+    if current in old or b'elkashyel.' in old:
+        raise ValueError('Existing Elkashyel editor hook; manual review required: ' + name)
+    if matches:
+        if len(matches) != 1 or lines[matches[0]].strip() != legacy:
+            raise ValueError('Unrecognized legacy editor hook: ' + name)
+        lines[matches[0]] = lines[matches[0]].replace(legacy, current)
+        return b''.join(lines)
+    return old + (b'\n' if old and not old.endswith(b'\n') else b'') + b'\n' + current + b'\n'
+
+
+def activate_nvim(args, owned, before_state, state, apply):
+    if os.environ.get('NVIM_APPNAME', 'nvim') != 'nvim' or os.environ.get('XDG_CONFIG_HOME', str(HOME / '.config')) != str(HOME / '.config'):
+        raise ValueError('Nonstandard Neovim configuration location; manual review required')
+    changes = {}
+    new_state = dict(state)
+    base = '.config/nvim/'
+    def record(rel, before, after):
+        changes[rel] = {'before': before, 'after': after}
+    if 'nvim' in state:
+        saved = state['nvim']['entries']
+        for rel, change in saved.items():
+            if snapshot(entry_path(rel)) != change['after']:
+                raise ValueError('Active editor configuration changed: ' + rel)
+        if args.command == 'activate':
+            print('Already active; 0 change(s)')
+            return
+        for rel, change in saved.items():
+            record(rel, change['after'], change['before'])
+        del new_state['nvim']
+    elif args.command == 'deactivate':
+        print('Already inactive')
+        return
+    else:
+        # Keep LazyVim's configuration and extras untouched. Require the captured
+        # integration prerequisites; installation of extras is a separate action.
+        extras_data = read(entry_path(base + 'lazyvim.json'))
+        if extras_data is None:
+            raise ValueError('Existing LazyVim configuration required')
+        lazy = json.loads(extras_data)
+        if lazy.get('version') != 8 or lazy.get('install_version') != 8:
+            raise ValueError('Unsupported LazyVim configuration version; review required')
+        missing = {'lazyvim.plugins.extras.' + x for x in NVIM_EXTRAS} - set(lazy.get('extras', []))
+        if missing:
+            raise ValueError('Missing LazyVim extras: ' + ', '.join(sorted(missing)))
+        for suffix in NVIM_FILES:
+            source = '.config/elkashyel/overlays/nvim/' + suffix
+            data = read(entry_path(source))
+            if data is None or owned.get(source) != digest(data):
+                raise ValueError('Missing or modified installed source: ' + source)
+            rel = base + suffix
+            before = snapshot(entry_path(rel))
+            if before is not None and contents(before) != data:
+                raise ValueError('Unrecognized existing editor file: ' + rel)
+            record(rel, before, packed(data, before['mode'] if before else 0o600))
+        for name in ('options', 'keymaps'):
+            rel = base + 'lua/config/' + name + '.lua'
+            before = snapshot(entry_path(rel))
+            if before is None:
+                raise ValueError('Missing LazyVim startup file: ' + rel)
+            record(rel, before, packed(nvim_hook(contents(before), name), before['mode']))
+        for suffix, sha in NVIM_LEGACY.items():
+            rel = base + suffix
+            before = snapshot(entry_path(rel))
+            if before is not None:
+                if digest(contents(before)) != sha:
+                    raise ValueError('Modified legacy plugin; refusing removal: ' + rel)
+                record(rel, before, None)
+        new_state['nvim'] = {'entries': changes.copy()}
+    for rel, change in changes.items():
+        action = 'KEEP' if change['before'] == change['after'] else ('REMOVE' if change['after'] is None else 'CREATE' if change['before'] is None else 'UPDATE')
+        print(action, rel)
+    print(args.command.upper(), 'nvim; original configuration preserved; LazyVim extras unchanged')
+    if not apply:
+        print('Plan only')
+        return
+    changes = {rel: change for rel, change in changes.items() if change['before'] != change['after']}
+    changes[str(ACTIVATION.relative_to(HOME))] = {'before': before_state, 'after': packed((json.dumps(new_state, indent=2) + '\n').encode())}
+    commit_changes(changes, args.command)
+
+
+def migrate_hyprland(old, overlay):
+    # Only migrate the exact captured suffix. Preserve native/user settings.
+    legacy = overlay.replace(b'-- BEGIN ELKASHYEL\n', b'-- BEGIN MIDNIGHT AZURE\n', 1).replace(b'-- END ELKASHYEL\n', b'-- END MIDNIGHT AZURE\n', 1)
+    markers = (b'-- BEGIN MIDNIGHT AZURE', b'-- END MIDNIGHT AZURE', b'-- BEGIN MIDNIGHT MOTION', b'-- END MIDNIGHT MOTION')
+    if old is None or not old.endswith(legacy) or any(old.count(m) != 1 for m in markers) or b'-- BEGIN ELKASHYEL' in old or b'-- END ELKASHYEL' in old:
+        raise ValueError('Unrecognized Hyprland custom blocks; refusing migration')
+    return old[:-len(legacy)] + overlay.replace(b'-- BEGIN MIDNIGHT MOTION', b'-- BEGIN ELKASHYEL MOTION', 1).replace(b'-- END MIDNIGHT MOTION', b'-- END ELKASHYEL MOTION', 1)
+
+
+SHELL_LEGACY = {'plugins/dannysequeira-dev.clock/BarWidget.qml': '0dc1028a2c842bd59dd0da176be335fadd3957b637218bc6b66c02b4054d6871', 'plugins/dannysequeira-dev.clock/DashboardExtras.qml': 'c76e00a49edc1c664a8affe64df4997b0e8a026097caf302ecfdcd84a42adc98', 'plugins/dannysequeira-dev.clock/Model.js': '8a2645eb75b22d4ee4b278e19b5092a91638f4b3af9a704999f7cd86d7f1091e', 'plugins/dannysequeira-dev.clock/Panel.qml': '2bca5539871fc574680ee865183b1b77dbc3429e5476032cf3a24c34a68f59f9', 'plugins/dannysequeira-dev.clock/WallClock.qml': '369c0c5313a56b9963e6b1853ebf9294b666c3ec9aa9fa819f3becb024a5261d', 'plugins/dannysequeira-dev.clock/dashboard-notifications.py': 'e4d2e92230f91556fca79f57a7320263716e6f82b32df1383f99ed00743eebcd', 'plugins/dannysequeira-dev.clock/manifest.json': 'e9800d39a95436679e899ee5e0f253918a1008acae71b5ee0815a3aaeb7397bb', 'plugins/dannysequeira-dev.menu/BarWidget.qml': '78523bc579c76fa1df43ba3048ba1b156308d4dddf1f39fbe8c97bc66290b28a', 'plugins/dannysequeira-dev.menu/Menu.qml': 'c9fa521d5705bdf7924ebde0866944e35b66923d39ad721274a6e97723e78ffc', 'plugins/dannysequeira-dev.menu/MenuModel.js': '52178e52dddd6c553b4406c2a2a55122f3d55c632ef0075d923da84603e06caa', 'plugins/dannysequeira-dev.menu/manifest.json': '213eb48678538fea1d9fd6b6bebe75496cc35c0645e2c162e984042db5796b63', 'plugins/dannysequeira-dev.workspaces/Workspaces.qml': 'c097553e4d3648d891c805514c184ab3ecf87d63a93a0cfa2b1c676e352c338b', 'plugins/dannysequeira-dev.workspaces/manifest.json': 'ee5175c2c3837567697459a07fbfd986adda1cad80d125fe111f9efc6d3890de', 'extensions/omarchy-menu.jsonc': '2598036300701eac3742491bc4f8b2ecf127ee82264365fac35bd7b46eaaf5cb'}
+
+def activate_shell(args, owned, before_state, state, apply):
+    # Migration of the captured prototype only. Never replace global shell defaults.
+    if os.environ.get('XDG_CONFIG_HOME', str(HOME / '.config')) != str(HOME / '.config'):
+        raise ValueError('Nonstandard Omarchy configuration location; review required')
+    base = '.config/omarchy/'
+    changes = {}
+    new_state = dict(state)
+    def record(rel, before, after):
+        changes[rel] = {'before': before, 'after': after}
+    if 'shell' in state:
+        for rel, change in state['shell']['entries'].items():
+            if snapshot(entry_path(rel)) != change['after']:
+                raise ValueError('Active shell configuration changed: ' + rel)
+            record(rel, change['after'], change['before'])
+        if args.command == 'activate':
+            print('Already active; 0 change(s)')
+            return
+        del new_state['shell']
+    elif args.command == 'deactivate':
+        print('Already inactive')
+        return
+    else:
+        ids = {f'dannysequeira-dev.{name}': f'elkashyel.{name}' for name in ('clock', 'menu', 'workspaces')}
+        for old_id, new_id in ids.items():
+            old_dir = entry_path(base + 'plugins/' + old_id)
+            expected = {Path(x).name for x in SHELL_LEGACY if x.startswith('plugins/' + old_id + '/')}
+            if not old_dir.is_dir() or {x.name for x in old_dir.iterdir()} != expected:
+                raise ValueError('Unexpected legacy plugin contents: ' + old_id)
+            new_dir = entry_path(base + 'plugins/' + new_id)
+            if new_dir.exists() and (not new_dir.is_dir() or any(new_dir.iterdir())):
+                raise ValueError('Existing destination plugin; refusing overwrite: ' + new_id)
+        for suffix, sha in SHELL_LEGACY.items():
+            old_rel = base + suffix
+            before = snapshot(entry_path(old_rel))
+            if before is None or digest(contents(before)) != sha:
+                raise ValueError('Missing or modified legacy shell file: ' + old_rel)
+            new_suffix = suffix.replace('dannysequeira-dev.', 'elkashyel.')
+            source = '.config/elkashyel/overlays/omarchy/' + new_suffix
+            data = read(entry_path(source))
+            if data is None or owned.get(source) != digest(data):
+                raise ValueError('Missing or modified installed source: ' + source)
+            if new_suffix == suffix:
+                record(old_rel, before, packed(data, before['mode']))
+            else:
+                new_rel = base + new_suffix
+                if snapshot(entry_path(new_rel)) is not None:
+                    raise ValueError('Existing shell plugin destination: ' + new_rel)
+                record(new_rel, None, packed(data, before['mode']))
+                record(old_rel, before, None)
+        rel = base + 'shell.json'
+        before = snapshot(entry_path(rel))
+        if before is None:
+            raise ValueError('Missing native shell.json')
+        config = json.loads(contents(before))
+        if config.get('version') != 1:
+            raise ValueError('Unsupported shell configuration schema')
+        layout = config.get('bar', {}).get('layout', {})
+        found = []
+        for section, widgets in layout.items():
+            if not isinstance(widgets, list):
+                raise ValueError('Unexpected bar layout')
+            for widget in widgets:
+                if not isinstance(widget, dict):
+                    raise ValueError('Unexpected bar widget')
+                plugin_id = widget.get('id')
+                if plugin_id in ids.values():
+                    raise ValueError('Existing Elkashyel bar widget')
+                if plugin_id in ids:
+                    found.append(plugin_id)
+                    widget['id'] = ids[plugin_id]
+        if sorted(found) != sorted(ids):
+            raise ValueError('Expected exactly one of each legacy bar widget')
+        restores = config.get('cloneSourceRestores', [])
+        if not isinstance(restores, list) or restores.count('dannysequeira-dev.menu') != 1:
+            raise ValueError('Unexpected clone restoration settings')
+        config['cloneSourceRestores'] = [ids.get(x, x) for x in restores]
+        # Other references to legacy IDs could require additional migration.
+        encoded = (json.dumps(config, indent=2, ensure_ascii=False) + '\n').encode()
+        if any(old.encode() in encoded for old in ids):
+            raise ValueError('Unrecognized legacy plugin reference in shell.json')
+        record(rel, before, packed(encoded, before['mode']))
+        new_state['shell'] = {'entries': changes.copy()}
+    for rel, change in changes.items():
+        action = 'KEEP' if change['before'] == change['after'] else ('REMOVE' if change['after'] is None else 'CREATE' if change['before'] is None else 'UPDATE')
+        print(action, rel)
+    print(args.command.upper(), 'shell; original configuration preserved; no shell restart')
+    if not apply:
+        print('Plan only')
+        return
+    changes = {rel: change for rel, change in changes.items() if change['before'] != change['after']}
+    changes[str(ACTIVATION.relative_to(HOME))] = {'before': before_state, 'after': packed((json.dumps(new_state, indent=2) + '\n').encode())}
+    commit_changes(changes, args.command)
+
+
+def activate_component(args, owned, before_state, state, apply):
+    component = args.component
+    if component == "shell":
+        return activate_shell(args, owned, before_state, state, apply)
+    if component == "nvim":
+        return activate_nvim(args, owned, before_state, state, apply)
+    rel = {"fastfetch": ".config/fastfetch/config.jsonc", "zsh": ".zshrc", "foot": ".config/foot/foot.ini", "tmux": ".config/tmux/tmux.conf", "hyprland": ".config/hypr/looknfeel.lua"}[component]
+    if component == 'hyprland' and os.environ.get('XDG_CONFIG_HOME', str(HOME / '.config')) != str(HOME / '.config'):
+        raise ValueError('Nonstandard Hyprland configuration location; manual review required')
+    target = entry_path(rel)
+    before = snapshot(target)
+    changes = {}
+    new_state = dict(state)
+    if args.command == 'deactivate':
+        if component not in state:
+            print("Already inactive")
+            return
+        saved = state[component]
+        if before != saved['after']:
+            raise ValueError("Active configuration changed; refusing to overwrite: " + rel)
+        after = saved['before']
+        del new_state[component]
+    else:
+        if component == 'tmux' and ((HOME / '.tmux.conf').exists() or (HOME / '.tmux.conf').is_symlink()):
+            raise ValueError('Alternative ~/.tmux.conf exists; review configuration precedence before activation')
+        if component in state:
+            if before != state[component]['after']:
+                raise ValueError("Active configuration changed: " + rel)
+            print("Already active; 0 change(s)")
+            return
+        required = {"fastfetch": [".config/elkashyel/fastfetch/config.jsonc", ".config/elkashyel/fastfetch/logo.png"],
+                    "zsh": [".config/elkashyel/zsh/interactive.zsh", ".config/elkashyel/starship.toml"],
+                    "foot": [".config/elkashyel/overlays/foot/foot.ini"],
+                    "tmux": [".config/elkashyel/overlays/tmux/tmux.conf"],
+                    "hyprland": [".config/elkashyel/overlays/hypr/looknfeel.lua"]}[component]
+        for source in required:
+            data = read(entry_path(source))
+            if data is None or owned.get(source) != digest(data):
+                raise ValueError("Missing or modified installed source: " + source)
+        if component == 'hyprland':
+            data = migrate_hyprland(contents(before), read(entry_path(required[0])))
+        elif component != 'zsh':
+            data = read(entry_path(required[0]))
+        else:
+            old = contents(before) or b''
+            # Replace only the known legacy source line; keep all other settings.
+            legacy = b'.config/midnight-azure/zsh/interactive.zsh'
+            lines = old.splitlines(keepends=True)
+            matches = [i for i, line in enumerate(lines) if legacy in line and not line.lstrip().startswith(b'#')]
+            if len(matches) > 1:
+                raise ValueError("Multiple legacy shell references; manual review required")
+            if b'.config/elkashyel/zsh/interactive.zsh' in old:
+                raise ValueError("Existing Elkashyel shell reference; manual review required")
+            if matches:
+                i = matches[0]
+                line = lines[i]
+                allowed = {b'source "$HOME/.config/midnight-azure/zsh/interactive.zsh"',
+                           b'. "$HOME/.config/midnight-azure/zsh/interactive.zsh"'}
+                if line.strip() not in allowed:
+                    raise ValueError("Unrecognized legacy shell hook; manual review required")
+                lines[i] = line.replace(legacy, b'.config/elkashyel/zsh/interactive.zsh')
+                data = b''.join(lines)
+            else:
+                data = old + (b'\n' if old and not old.endswith(b'\n') else b'') + b'\n# Elkashyel shell hook\nsource "$HOME/.config/elkashyel/zsh/interactive.zsh"\n'
+        after = packed(data, before['mode'] if before else 0o600)
+        new_state[component] = {'before': before, 'after': after}
+    print(args.command.upper(), component, rel, '; original configuration preserved')
+    if component == 'hyprland':
+        print('Known custom blocks only; native configuration preserved. Hyprland may auto-reload.')
+    if args.command == 'activate' and component in {'foot', 'tmux'}:
+        print('Full target replacement; review differences before applying. No live reload.')
+    if not apply:
+        print('Plan only')
+        return
+    changes[rel] = {'before': before, 'after': after}
+    changes[str(ACTIVATION.relative_to(HOME))] = {'before': before_state, 'after': packed((json.dumps(new_state, indent=2) + '\n').encode())}
+    commit_changes(changes, args.command)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=['install', 'update', 'doctor', 'uninstall', 'backup', 'rollback', 'history', 'restore', 'activate', 'deactivate'])
+    parser.add_argument('--apply', action='store_true', help='write changes; otherwise plan only')
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--profile', choices=['foundation','desktop','developer','ai','full'])
+    parser.add_argument('--backup-id', help='exact backup filename stem for restore')
+
+    parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell'])
+    args = parser.parse_args()
+    if (args.command in {'activate','deactivate'}) != bool(args.component):
+        parser.error('activate/deactivate require --component; other commands do not accept it')
+    if args.apply and args.dry_run:
+        parser.error('--apply and --dry-run are mutually exclusive')
+    if args.profile and args.command not in {'install','update','doctor'}:
+        parser.error('--profile is only valid for install, update and doctor')
+    if (args.command == 'restore') != bool(args.backup_id):
+        parser.error('restore requires --backup-id; other commands do not accept it')
+    apply = args.apply and args.command not in {'doctor', 'history'}
+    os.umask(0o077)
+    if os.geteuid() == 0:
+        raise ValueError("Run as a normal user, not root")
+    safe(HOME, str(STATE.relative_to(HOME)))
+    lock = None
+    if apply:
+        STATE.mkdir(parents=True, exist_ok=True)
+        lock_path = safe(HOME, str((STATE / 'install.lock').relative_to(HOME)))
+        lock = open(lock_path, 'a')
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    safe(HOME, str(RECEIPT.relative_to(HOME)))
+    history = records()
+    pending = [(path, tx) for path, tx in history if tx["status"] in {"pending", "rolling_back"}]
+    if len(pending) > 1:
+        raise ValueError("Multiple unfinished transactions; manual review required")
+    if args.command == "history":
+        for path, tx in history:
+            print(tx["id"], tx["command"], tx["status"])
+        return
+    if args.command == "rollback":
+        candidates = pending or [(path, tx) for path, tx in history if tx["status"] == "committed"]
+        if not candidates:
+            print("No recorded transaction to roll back.")
+            return
+        rollback(*candidates[-1], apply)
+        return
+    if pending:
+        raise ValueError("Unfinished transaction; run rollback --dry-run, then rollback --apply")
+    old_receipt = read(RECEIPT)
+    owned = json.loads(old_receipt) if old_receipt else {}
+    before_activation, active = activation_state()
+    if args.command in {'activate','deactivate'}:
+        activate_component(args, owned, before_activation, active, apply)
+        return
+    if active and args.command in {'uninstall','restore','update','install'} and apply:
+        raise ValueError('Deactivate active components before changing installed sources')
+    if args.command == "backup":
+        files = {}
+        for rel, sha in owned.items():
+            target = entry_path(rel)
+            value = snapshot(target)
+            if value is None or digest(contents(value)) != sha:
+                raise ValueError("Modified or missing managed file: " + rel)
+            files[rel] = value
+        files[str(RECEIPT.relative_to(HOME))] = snapshot(RECEIPT)
+        print(f"Backup: {len(owned)} managed files; {'apply' if apply else 'plan only'}")
+        if apply:
+            path = safe(HOME, str((BACKUPS / (unique_id() + ".json")).relative_to(HOME)))
+            write_json(path, {"schema": 1, "files": files})
+            sync_dir(STATE)
+            print("Backup saved:", path)
+        return
+    plan = {}
+    next_owned = dict(owned)
+    if args.command == 'restore':
+        import re
+        if not re.fullmatch(r'[0-9]{20}-[0-9a-f]{12}', args.backup_id):
+            raise ValueError('Invalid backup ID')
+        path = safe(HOME, str((BACKUPS / (args.backup_id + '.json')).relative_to(HOME)))
+        saved = json.loads(path.read_text())
+        if saved.get('schema') != 1 or not isinstance(saved.get('files'), dict):
+            raise ValueError('Invalid backup schema')
+        files = dict(saved['files'])
+        receipt_rel = str(RECEIPT.relative_to(HOME))
+        saved_receipt = files.pop(receipt_rel)
+        next_owned = json.loads(contents(saved_receipt)) if saved_receipt else {}
+        if not isinstance(next_owned, dict) or set(next_owned) != set(files):
+            raise ValueError('Backup receipt does not match files')
+        if set(owned) - set(next_owned):
+            raise ValueError('Backup predates other managed files; refusing to remove them')
+        for rel, item in files.items():
+            if rel == receipt_rel or item is None or digest(contents(item)) != next_owned[rel]:
+                raise ValueError('Backup hash mismatch: ' + rel)
+            target = entry_path(rel)
+            old = read(target)
+            if old is not None and (rel not in owned or digest(old) != owned[rel]):
+                raise ValueError('Restore conflict; file is unowned or modified: ' + rel)
+            if old != contents(item) or snapshot(target) != item:
+                plan[rel] = (old, contents(item))
+    elif args.command == 'uninstall':
+        for rel, sha in owned.items():
+            target = entry_path(rel)
+            old = read(target)
+            if old is None or digest(old) != sha:
+                raise ValueError('Modified or missing managed file: ' + rel)
+            plan[rel] = (old, None)
+            next_owned.pop(rel)
+    else:
+        manifest = json.loads((ROOT / 'manifest.json').read_text())
+        # Preserve v2 default. Explicit profiles are additive; no implicit removal.
+        selected = manifest['profiles'][args.profile or 'foundation']
+        entries = manifest['modules']
+        for module in selected:
+            files = entries[module]
+            for entry in files:
+                rel = entry['target']
+                target = entry_path(rel)
+                source = safe(ROOT, entry['source'])
+                data = source.read_bytes()
+                if entry['mode'] == 'template':
+                    data = data.replace(b'@@HOME@@', json.dumps(str(HOME), ensure_ascii=False)[1:-1].encode())
+                old = read(target)
+                if rel in owned and (old is None or digest(old) != owned[rel]):
+                    raise ValueError('Modified or missing managed file: ' + rel)
+                if rel not in owned and old is not None:
+                    raise ValueError('Unmanaged file exists; refusing overwrite: ' + rel)
+                if old != data:
+                    plan[rel] = (old, data)
+                next_owned[rel] = digest(data)
+    for rel, (old, new) in plan.items():
+        print(('REMOVE' if new is None else 'CREATE' if old is None else 'UPDATE'), rel)
+    print(f'{len(plan)} change(s); {"apply" if apply else "plan only"}')
+    if not apply:
+        return
+    if not plan and next_owned == owned:
+        print("Nothing to change.")
+        return
+    changes = {}
+    for rel, (old, new) in plan.items():
+        target = entry_path(rel)
+        before = snapshot(target)
+        if contents(before) != old:
+            raise ValueError("Concurrent modification: " + rel)
+        changes[rel] = {"before": before, "after": None if new is None else {
+            "data": base64.b64encode(new).decode("ascii"),
+            "mode": files[rel]["mode"] if args.command == "restore" else (before["mode"] if before else 0o600)}}
+    receipt_rel = str(RECEIPT.relative_to(HOME))
+    before_receipt = snapshot(RECEIPT)
+    if contents(before_receipt) != old_receipt:
+        raise ValueError("Concurrent receipt modification")
+    new_receipt = (json.dumps(next_owned, indent=2) + "\n").encode()
+    changes[receipt_rel] = {"before": before_receipt, "after": {
+        "data": base64.b64encode(new_receipt).decode("ascii"),
+        "mode": before_receipt["mode"] if before_receipt else 0o600}}
+    commit_changes(changes, args.command)
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print('Elkashyel:', error, file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,104 @@
+add_newline = false
+command_timeout = 500
+scan_timeout = 30
+palette = "elkashyel"
+
+format = """[\ue0b6](gold)[ \uf303 ](fg:midnight bg:gold)[\ue0b0](fg:gold bg:navy)$directory[\ue0b0](navy)$git_branch$git_status $character"""
+
+right_format = """$nodejs$java$rust$golang$python$docker_context$kubernetes$cmd_duration$status$time"""
+
+[palettes.elkashyel]
+midnight = "#080E1C"
+navy = "#34547D"
+surface = "#23364F"
+gold = "#D4A94D"
+azure = "#89B4FA"
+ice = "#E2E8F5"
+muted = "#8293B0"
+green = "#A6E3A1"
+red = "#F38BA8"
+lavender = "#B4BEFE"
+
+[directory]
+style = "fg:ice bg:navy bold"
+format = "[ $path ]($style)"
+truncation_length = 4
+truncation_symbol = "\u2026/"
+truncate_to_repo = false
+
+[git_branch]
+symbol = "\ue0a0 "
+style = "fg:gold bg:surface"
+format = " [\ue0b6](surface)[$symbol$branch]($style)[\ue0b4](surface)"
+
+[git_status]
+style = "lavender"
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = "="
+ahead = "\u2191${count}"
+behind = "\u2193${count}"
+diverged = "\u2191${ahead_count}\u2193${behind_count}"
+untracked = '?${count}'
+modified = '~${count}'
+staged = '+${count}'
+stashed = '*${count}'
+deleted = '-${count}'
+
+[fill]
+symbol = " "
+
+[nodejs]
+symbol = "Node "
+style = "green"
+format = "[$symbol$version]($style) "
+
+[java]
+symbol = "Java "
+style = "gold"
+format = "[$symbol$version]($style) "
+
+[rust]
+symbol = "Rust "
+style = "gold"
+format = "[$symbol$version]($style) "
+
+[golang]
+symbol = "Go "
+style = "azure"
+format = "[$symbol$version]($style) "
+
+[python]
+symbol = "Python "
+style = "lavender"
+format = "[$symbol$version]($style) "
+
+[docker_context]
+symbol = "Docker "
+style = "azure"
+format = "[$symbol$context]($style) "
+
+[kubernetes]
+disabled = false
+symbol = "K8s "
+style = "azure"
+format = "[$symbol$context]($style) "
+
+[cmd_duration]
+min_time = 1000
+format = "[$duration](muted) "
+
+[status]
+disabled = false
+style = "red"
+format = "[exit $status]($style) "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:midnight bg:gold"
+format = "[\ue0b6](gold)[ $time ]($style)[\ue0b4](gold)"
+
+[character]
+success_symbol = "[\u276f](bold gold)"
+error_symbol = "[\u276f](bold red)"
+vimcmd_symbol = "[\u276e](bold azure)"

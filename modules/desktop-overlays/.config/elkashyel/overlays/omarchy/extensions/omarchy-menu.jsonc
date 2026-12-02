@@ -1,0 +1,72 @@
+{
+  "root": {
+    "label": "Applications",
+    "title": "Applications"
+  },
+  "elkashyel-engineering": {
+    "icon": "\uf121",
+    "label": "Engineering",
+    "title": "Development Tools"
+  },
+  "elkashyel-engineering.terminal": {
+    "icon": "\uf120",
+    "label": "Terminal",
+    "action": "xdg-terminal-exec"
+  },
+  "elkashyel-engineering.neovim": {
+    "icon": "\ue62b",
+    "label": "Neovim",
+    "action": "foot nvim"
+  },
+  "elkashyel-engineering.tmux": {
+    "icon": "\uebc8",
+    "label": "Development session",
+    "description": "Open or attach to dev tmux session",
+    "action": "foot tmux new-session -A -s dev"
+  },
+  "elkashyel-engineering.projects": {
+    "icon": "\uf07b",
+    "label": "Projects",
+    "when": "test -d \"$HOME/projects\"",
+    "action": "cd \"$HOME/projects\" && xdg-terminal-exec"
+  },
+  "elkashyel-engineering.hyprland": {
+    "icon": "\uf013",
+    "label": "Hyprland configuration",
+    "action": "foot nvim \"$HOME/.config/hypr/looknfeel.lua\""
+  },
+  "elkashyel-engineering.reload-shell": {
+    "icon": "\uf021",
+    "label": "Reload desktop shell",
+    "action": "omarchy restart shell"
+  }
+
+  // Extend the Quickshell Omarchy menu with JSONC.
+  //
+  // IDs are object keys. The parent is inferred from the dotted id, so
+  // "personal.notes" appears under "personal", and "personal" appears on the
+  // root menu. Reuse an existing id to override/extend it.
+  //
+  // Fields:
+  //   icon        Nerd Font glyph shown in the icon column.
+  //   label       Visible row title.
+  //   action      Shell command to run. If omitted, the row is a submenu.
+  //   target      Existing submenu id to open. Use for links/aliases.
+  //   provider    Name of a shell-defined runtime row source (e.g. "fonts").
+  //   aliases     alternate `omarchy menu summon <name>` routes; also searchable.
+  //   description Optional subtitle and extra search text.
+  //   when        Shell condition; hide row when it fails.
+  //   checked     Shell condition; append ✓ when it succeeds.
+  //
+  // Examples:
+  // "personal": {"icon":"","label":"Personal"},
+  // "personal.notes": {"icon":"󰎞","label":"Notes","action":"omarchy-launch-editor ~/notes"},
+  // "personal.files": {"icon":"","label":"Files","action":"uwsm-app -- nautilus ~/Documents"},
+  //
+  // provider can only reference row sources the shell already defines (the
+  // providers map in Menu.qml). Static submenus only need dotted ids.
+  //
+  // Example: replace the default About action by reusing the same id. Existing
+  // fields are kept unless overridden.
+  // "about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
+}
