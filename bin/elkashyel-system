@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Experimental, exact-version system appearance patches. Never reloads the shell."""
+import argparse
+import base64
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+import subprocess
+import tempfile
+import time
+
+PACKAGE = "try-omarchy-runtime"
+VERSION = "4.5.0-15"
+LOCK_DIR = Path("/usr/share/omarchy/shell/plugins/lock")
+STATE = Path("/var/lib/elkashyel/system-v10")
+MTREE = Path("/var/lib/pacman/local") / (PACKAGE + "-" + VERSION) / "mtree"
+FILES = {"appearance": "LockView.qml", "display": "Service.qml"}
+ORIGINAL = {
+    "appearance": "e5ec598e4dfafc0c6acb3ab8de1c3be810437ae943f6888fdcf1f92a6400876a",
+    "display": "cf9da581ab749194d44d5f7f73dc028704373f59dd6b131a90b9c07419fed7c9",
+}
+LEGACY = {
+    "appearance": "e827b64115121aa3ebcc70a281e23e3d27fc8da20cb5b7715a9b350307e8c7f7",
+    "display": "d124808d3a7728671476be690284d0ef2886d79c53dd7a8abec4b21bbb42e1ed",
+}
+VISUAL = (
+    ("readonly property int outlineThickness: 3", "readonly property int outlineThickness: 2"),
+    ('Border.surfaceSpec("lock", "border-active", Commons.Color.lock.borderActive, root.outlineThickness, "border-alpha")',
+     'Border.surfaceSpec("lock", "border-active", "#D4A94D", root.outlineThickness, "border-alpha")'),
+    ("      blur: 1.0\n      blurMax: 128\n      blurMultiplier: 1.25",
+     "      blur: 0.35\n      blurMax: 32\n      blurMultiplier: 0.85"),
+    ("      color: Commons.Color.lock.background\n      borderSpec: root.inputBorderSpec\n      radius: Style.cornerRadius",
+     '      color: "#e6080e1c"\n      borderSpec: root.inputBorderSpec\n      radius: 14'),
+)
+ANCHOR = "    MouseArea {\n      anchors.fill: parent\n      hoverEnabled: true"
+BEGIN = "    // BEGIN CUSTOM LOCK APPEARANCE"
+END = "    // END CUSTOM LOCK APPEARANCE"
+PRESENTATION = '''
+    // BEGIN CUSTOM LOCK APPEARANCE
+
+    Rectangle {
+      anchors.fill: parent
+      color: "#080e1c"
+      opacity: 0.18
+    }
+
+    Column {
+      id: lockPresentation
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: inputField.top
+      anchors.bottomMargin: 28
+      width: parent.width
+      spacing: 12
+      visible: root.loadBackground
+
+      property date currentTime: new Date()
+
+      Timer {
+        interval: 1000
+        repeat: true
+        running: root.loadBackground
+        triggeredOnStart: true
+        onTriggered: lockPresentation.currentTime = new Date()
+      }
+
+      Image {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(190, root.height * 0.17)
+        height: width
+        source: "file://" + Quickshell.env("HOME") + "/.config/elkashyel/fastfetch/logo.png"
+        sourceSize: Qt.size(384, 384)
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        asynchronous: true
+      }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: Qt.formatTime(lockPresentation.currentTime, "HH:mm")
+        color: "#E2E8F5"
+        font.family: Style.font.family
+        font.pixelSize: Math.min(96, root.height * 0.10)
+        font.weight: Font.Light
+      }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: Qt.formatDate(
+          lockPresentation.currentTime,
+          "dddd, d MMMM yyyy"
+        )
+        color: "#89B4FA"
+        font.family: Style.font.family
+        font.pixelSize: 20
+      }
+    }
+
+    // END CUSTOM LOCK APPEARANCE
+
+'''
+DISPLAY_OLD = 'command: ["bash", "-c", "omarchy-brightness-keyboard off; omarchy-brightness-display off"]'
+DISPLAY_NEW = r'command: ["bash", "-c", "omarchy-brightness-keyboard off; if [ ! -f \"$HOME/.config/elkashyel/keep-lock-display-on\" ]; then omarchy-brightness-display off; fi"]'
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError("Expected exactly one patch anchor")
+    return text.replace(old, new, 1)
+
+
+def patch(component, original):
+    text = original.decode("utf-8")
+    if component == "display":
+        return replace_once(text, DISPLAY_OLD, DISPLAY_NEW).encode()
+    if not re.search(r"(?m)^import Quickshell(?:\s|$)", text):
+        raise ValueError("Expected Quickshell import")
+    for old, new in VISUAL:
+        text = replace_once(text, old, new)
+    return replace_once(text, ANCHOR, PRESENTATION + ANCHOR).encode()
+
+
+def reverse(component, current):
+    text = current.decode("utf-8")
+    if component == "display":
+        return replace_once(text, DISPLAY_NEW, DISPLAY_OLD).encode()
+    if text.count(BEGIN) != 1 or text.count(END) != 1:
+        raise ValueError("Unexpected visual markers")
+    start = text.index(BEGIN)
+    stop = text.index(END, start) + len(END)
+    if text[start-1:start] != "\n" or text[stop:stop+2] != "\n\n":
+        raise ValueError("Unexpected presentation boundary")
+    text = text[:start-1] + text[stop+2:]
+    for old, new in reversed(VISUAL):
+        text = replace_once(text, new, old)
+    return text.encode()
+
+
+def classify(component, current):
+    sha = digest(current)
+    if sha == ORIGINAL[component]:
+        return "native", current
+    original = reverse(component, current)
+    if digest(original) != ORIGINAL[component]:
+        raise ValueError("Unknown upstream content; refusing modification")
+    if current == patch(component, original):
+        return "elkashyel", original
+    if sha == LEGACY[component]:
+        return "known-preview", original
+    raise ValueError("Unrecognized local edits; refusing modification")
+
+
+def trusted(path):
+    """Refuse symlinks and directories/files writable by non-root."""
+    for node in (path, *path.parents):
+        info = node.lstat()
+        if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("Untrusted system path: " + str(node))
+        if node != path and not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Expected directory: " + str(node))
+    return path
+
+
+def read_regular(path):
+    trusted(path)
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError("Not a regular file: " + str(path))
+    return path.read_bytes()
+
+
+def package_check(component):
+    if Path("/var/lib/pacman/db.lck").exists():
+        raise ValueError("Pacman transaction in progress")
+    path = LOCK_DIR / FILES[component]
+    trusted(path)
+    query = subprocess.check_output(["/usr/bin/pacman", "-Q", PACKAGE], text=True).strip()
+    owner = subprocess.check_output(["/usr/bin/pacman", "-Qoq", str(path)], text=True).strip()
+    if query != PACKAGE + " " + VERSION or owner != PACKAGE:
+        raise ValueError("Unsupported installed package/version")
+    # Installed package metadata, not a network signature verification.
+    metadata = gzip.decompress(read_regular(MTREE)).decode("utf-8")
+    wanted = "./" + str(path).lstrip("/")
+    matches = [shlex.split(line) for line in metadata.splitlines()
+               if line.startswith(wanted + " ")]
+    if len(matches) != 1 or "sha256digest=" + ORIGINAL[component] not in matches[0]:
+        raise ValueError("Installed package metadata does not confirm original hash")
+    return path
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def atomic(path, data, mode, gid=0):
+    trusted(path.parent)
+    fd, tmp = tempfile.mkstemp(prefix=".elkashyel-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            os.fchown(out.fileno(), 0, gid)
+            os.fchmod(out.fileno(), mode)
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, path)
+        sync_dir(path.parent)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def journal_write(path, tx):
+    atomic(path, (json.dumps(tx, indent=2) + "\n").encode(), 0o600)
+
+
+def records(component):
+    if not STATE.exists():
+        return []
+    trusted(STATE)
+    result = []
+    for path in sorted(STATE.glob(component + "-*.json")):
+        tx = json.loads(read_regular(path))
+        if tx.get("component") != component or tx.get("status") not in (
+                "pending", "committed", "rolling_back", "rolled_back"):
+            raise ValueError("Invalid journal")
+        result.append((path, tx))
+    return result
+
+
+def unpack(value):
+    return base64.b64decode(value, validate=True)
+
+
+def pack(value):
+    return base64.b64encode(value).decode("ascii")
+
+
+def write_target(component, expected, desired):
+    path = package_check(component)
+    if read_regular(path) != expected:
+        raise ValueError("Concurrent system modification")
+    classify(component, desired)
+    meta = path.stat()
+    atomic(path, desired, stat.S_IMODE(meta.st_mode), meta.st_gid)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("doctor", "install", "update", "uninstall", "rollback", "history"))
+    parser.add_argument("--component", required=True, choices=FILES)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--confirm-unlocked", action="store_true",
+                        help="confirm all affected sessions are unlocked; no concurrent package updates")
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        raise ValueError("Run with sudo /usr/bin/python3 -I")
+    os.umask(0o077)
+    if args.apply and args.command in ("doctor", "history"):
+        raise ValueError("Read-only command")
+    if args.apply and not args.confirm_unlocked:
+        raise ValueError("Explicit unlocked-session confirmation required")
+    if args.apply:
+        # Parent may already contain legacy preview backups.
+        for directory in (STATE.parent, STATE):
+            if not directory.exists():
+                trusted(directory.parent)
+                directory.mkdir(mode=0o700)
+                sync_dir(directory.parent)
+            trusted(directory)
+        lock_path = STATE / "system.lock"
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        lock = os.fdopen(fd, "rb")
+        trusted(lock_path)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    component = args.component
+    history = records(component)
+    if args.command == "history":
+        for path, tx in history:
+            print(path.stem, tx["command"], tx["status"])
+        return
+    pending = [(path, tx) for path, tx in history if tx["status"] in ("pending", "rolling_back")]
+    if len(pending) > 1:
+        raise ValueError("Multiple unfinished transactions")
+    target = package_check(component)
+    current = read_regular(target)
+    status, original = classify(component, current)
+    print(component, status, digest(current))
+    if args.command == "doctor":
+        print("Installed package metadata matches original hash; pending:", len(pending))
+        return
+    if args.command == "rollback":
+        candidates = pending or [(path, tx) for path, tx in history if tx["status"] == "committed"]
+        if not candidates:
+            print("No transaction to roll back")
+            return
+        path, tx = candidates[-1]
+        before, after = unpack(tx["before"]), unpack(tx["after"])
+        classify(component, before)
+        classify(component, after)
+        allowed = (before, after) if pending else (after,)
+        if current not in allowed:
+            raise ValueError("Rollback conflict")
+        print("ROLLBACK", path.stem)
+        if args.apply:
+            tx["status"] = "rolling_back"
+            journal_write(path, tx)
+            if current != before:
+                write_target(component, current, before)
+            tx["status"] = "rolled_back"
+            journal_write(path, tx)
+        return
+    if pending:
+        raise ValueError("Unfinished transaction; use rollback")
+    desired = original if args.command == "uninstall" else patch(component, original)
+    if current == desired:
+        print("0 changes")
+        return
+    print(args.command.upper(), target, digest(desired))
+    if not args.apply:
+        print("Plan only")
+        return
+    path = STATE / (component + "-" + str(time.time_ns()) + ".json")
+    tx = {"component": component, "command": args.command, "status": "pending",
+          "before": pack(current), "after": pack(desired)}
+    journal_write(path, tx)
+    write_target(component, current, desired)
+    tx["status"] = "committed"
+    journal_write(path, tx)
+    print("Committed:", path.stem, "; no shell reload")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))
