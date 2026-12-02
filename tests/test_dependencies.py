@@ -144,6 +144,21 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(result["fnm_install"], [])
         self.assertTrue(any("Rootless" in line for line in result["manual"]))
 
+    def test_productivity_profile_and_package_aliases(self):
+        groups = deps.select(["full", "productivity"])
+        self.assertEqual(groups.count("productivity"), 1)
+        self.assertEqual(set(deps.PACKAGES["productivity"]) - {"git-delta", "tealdeer", "go-yq"},
+                         set(deps.COMMANDS["productivity"]) - {"delta", "tldr", "yq", "thefuck"})
+        result = deps.plan(groups, {}, {
+            "packages": {"git-delta": "missing", "tealdeer": "missing",
+                         "go-yq": "missing", "dive": "missing"},
+            "commands": {"delta": "on-path", "tldr": "on-path", "yq": "on-path"},
+        })
+        self.assertEqual(result["alternative_providers"], ["git-delta", "tealdeer", "go-yq"])
+        self.assertEqual(result["missing_package_candidates"], ["dive"])
+        self.assertEqual(result["mise_install"], [])
+        self.assertTrue(any("go-yq" in line for line in result["manual"]))
+
     def test_root_is_refused_even_for_plan(self):
         with patch.object(deps.os, "geteuid", return_value=0), \
              patch("sys.argv", ["elkashyel-deps", "doctor"]), \
