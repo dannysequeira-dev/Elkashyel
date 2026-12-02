@@ -13,7 +13,7 @@ import subprocess
 # and configuration are never replaced by this helper.
 PACKAGES = {
     "base": ("git", "github-cli", "curl", "jq", "unzip", "ripgrep", "fd", "mise", "python"),
-    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "neovim"),
+    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "neovim", "inetutils"),
     "developer": ("base-devel",),
     "containers": ("docker", "docker-compose", "docker-buildx", "lazydocker"),
     "productivity": ("fzf", "bat", "eza", "zoxide", "atuin", "lazygit", "git-delta", "dive",
@@ -22,7 +22,7 @@ PACKAGES = {
 }
 COMMANDS = {
     "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
-    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
+    "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell", "hostname"),
     "developer": ("make", "gcc", "fnm", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
     "containers": ("docker", "docker-compose", "lazydocker"),
     "productivity": ("fzf", "bat", "eza", "zoxide", "atuin", "lazygit", "delta", "dive",
@@ -109,7 +109,7 @@ ALTERNATIVE_COMMANDS = {
     "git": "git", "curl": "curl", "jq": "jq", "unzip": "unzip",
     "ripgrep": "rg", "fd": "fd", "python": "python3",
     "foot": "foot", "zsh": "zsh", "starship": "starship",
-    "tmux": "tmux", "fastfetch": "fastfetch", "neovim": "nvim",
+    "tmux": "tmux", "fastfetch": "fastfetch", "neovim": "nvim", "inetutils": "hostname",
     "docker": "docker", "docker-compose": "docker-compose", "lazydocker": "lazydocker",
     **{name: name for name in PACKAGES["productivity"] if name not in ("git-delta", "tealdeer", "go-yq")},
     "git-delta": "delta", "tealdeer": "tldr", "go-yq": "yq",
