@@ -16,12 +16,18 @@ PACKAGES = {
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "neovim"),
     "developer": ("base-devel",),
     "containers": ("docker", "docker-compose", "docker-buildx", "lazydocker"),
+    "productivity": ("fzf", "bat", "eza", "zoxide", "atuin", "lazygit", "git-delta", "dive",
+                     "btop", "duf", "dust", "direnv", "just", "tealdeer", "go-yq", "xh",
+                     "watchexec", "hyperfine", "shellcheck", "shfmt", "uv"),
 }
 COMMANDS = {
     "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
     "developer": ("make", "gcc", "fnm", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
     "containers": ("docker", "docker-compose", "lazydocker"),
+    "productivity": ("fzf", "bat", "eza", "zoxide", "atuin", "lazygit", "delta", "dive",
+                     "btop", "duf", "dust", "direnv", "just", "tldr", "yq", "xh",
+                     "watchexec", "hyperfine", "shellcheck", "shfmt", "uv", "thefuck"),
     "ai": ("claude", "codex"),
     "ignideck": ("ignideck",),
 }
@@ -31,7 +37,8 @@ PROFILES = {
     "developer": ("base", "developer"),
     "containers": ("base", "containers"),
     "ai": ("base", "developer", "ai"),
-    "full": ("base", "desktop", "developer", "containers", "ai"),
+    "productivity": ("base", "productivity"),
+    "full": ("base", "desktop", "developer", "containers", "ai", "productivity"),
     "ignideck": ("base", "ignideck"),
 }
 TOOLS = {
@@ -104,6 +111,8 @@ ALTERNATIVE_COMMANDS = {
     "foot": "foot", "zsh": "zsh", "starship": "starship",
     "tmux": "tmux", "fastfetch": "fastfetch", "neovim": "nvim",
     "docker": "docker", "docker-compose": "docker-compose", "lazydocker": "lazydocker",
+    **{name: name for name in PACKAGES["productivity"] if name not in ("git-delta", "tealdeer", "go-yq")},
+    "git-delta": "delta", "tealdeer": "tldr", "go-yq": "yq",
 }
 
 
@@ -140,6 +149,9 @@ def plan(groups, pins, found):
     if "ai" in groups:
         manual.append("Claude Code: preserve existing Omarchy provider; official setup if absent: https://code.claude.com/docs/en/setup.")
         manual.append("Codex: preserve existing Omarchy provider; optional explicit native release via Mise aqua backend. Login and sandbox configuration are manual.")
+    if "productivity" in groups:
+        manual.append("Productivity: review missing Arch packages and existing providers; go-yq and Python yq are different and may conflict. See docs/productivity.md.")
+        manual.append("FZF Git and fzf-tab use pinned user-local plugin checkouts; Atuin and direnv hooks are opt-in. tmux restore plugins already exist in the managed overlay.")
     if "ignideck" in groups:
         manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate provisioning phase).")
     return {"groups": list(groups), **found, "alternative_providers": alternative,
