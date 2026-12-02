@@ -1,4 +1,5 @@
 """Rootless tests for the exact-content system patch planner."""
+import gzip
 import importlib.machinery
 import importlib.util
 from pathlib import Path
@@ -15,7 +16,7 @@ loader.exec_module(system)
 class SystemPatchTests(unittest.TestCase):
     def setUp(self):
         self.appearance = (
-            "import Quickshell\n" +
+            "import QtQuick\n" +
             "\n".join(old for old, new in system.VISUAL) +
             "\n\n" + system.ANCHOR + "\n"
         ).encode()
@@ -45,7 +46,7 @@ class SystemPatchTests(unittest.TestCase):
         legacy = new.replace(
             b'"file://" + Quickshell.env("HOME") + "/.config/elkashyel/fastfetch/logo.png"',
             b'"file:///home/example/.config/midnight-azure/fastfetch/logo.png"',
-        )
+        ).replace(b"import Quickshell\n", b"")
         with patch.object(system, "ORIGINAL", self.originals), patch.object(
             system, "LEGACY", {"appearance": system.digest(legacy)}
         ):
@@ -70,8 +71,35 @@ class SystemPatchTests(unittest.TestCase):
 
     def test_missing_import_rejected(self):
         with self.assertRaises(ValueError):
-            system.patch("appearance", self.appearance.replace(b"import Quickshell\n", b""))
+            system.patch("appearance", self.appearance.replace(b"import QtQuick\n", b""))
 
+
+
+    def test_missing_mtree_requires_explicit_opt_in(self):
+        with patch.object(system, "read_regular", side_effect=FileNotFoundError):
+            with self.assertRaises(ValueError):
+                system.verify_package_metadata("appearance", system.LOCK_DIR / "LockView.qml", False)
+
+    def test_missing_mtree_accepts_exact_pinned_description_only(self):
+        desc = ("%DESC%\n" + system.PINNED_DESCRIPTION + "\n\n").encode()
+        with patch.object(system, "read_regular", side_effect=[FileNotFoundError(), desc]):
+            self.assertEqual(system.verify_package_metadata(
+                "appearance", system.LOCK_DIR / "LockView.qml", True), "upstream-pin")
+        with patch.object(system, "read_regular", side_effect=[FileNotFoundError(), b"%DESC%\nOther revision\n"]):
+            with self.assertRaises(ValueError):
+                system.verify_package_metadata("appearance", system.LOCK_DIR / "LockView.qml", True)
+
+    def test_present_invalid_mtree_never_falls_back(self):
+        with patch.object(system, "read_regular", return_value=gzip.compress(b"./unknown sha256digest=bad\n")):
+            with self.assertRaises(ValueError):
+                system.verify_package_metadata("appearance", system.LOCK_DIR / "LockView.qml", True)
+
+    def test_present_valid_mtree(self):
+        path = system.LOCK_DIR / "LockView.qml"
+        data = gzip.compress(("./" + str(path).lstrip("/") + " sha256digest=" +
+                              system.ORIGINAL["appearance"] + "\n").encode())
+        with patch.object(system, "read_regular", return_value=data):
+            self.assertEqual(system.verify_package_metadata("appearance", path, False), "mtree")
 
 if __name__ == "__main__":
     unittest.main()
