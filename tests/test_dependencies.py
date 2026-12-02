@@ -1,0 +1,111 @@
+"""Offline tests for dependency profiles, inventory and install plans."""
+import importlib.machinery
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+loader = importlib.machinery.SourceFileLoader("elkashyel_deps", str(ROOT / "bin/elkashyel-deps"))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+deps = importlib.util.module_from_spec(spec)
+loader.exec_module(deps)
+
+
+class DependencyTests(unittest.TestCase):
+    def test_full_includes_both_agents_not_ignideck(self):
+        groups = deps.select(["full"])
+        self.assertIn("ai", groups)
+        self.assertNotIn("ignideck", groups)
+        self.assertEqual(deps.COMMANDS["ai"], ("claude", "codex"))
+        self.assertIn("ignideck", deps.select(["full", "ignideck"]))
+
+    def test_profiles_additive_without_duplicates(self):
+        groups = deps.select(["foundation", "developer", "ai", "containers"])
+        self.assertEqual(len(groups), len(set(groups)))
+        self.assertIn("developer", groups)
+
+    def test_exact_pins_and_fixed_backend(self):
+        groups = deps.select(["ai"])
+        pins = deps.parse_pins(["node=24.0.0", "codex=1.2.3", "java=temurin-21.0.9+10"], groups)
+        result = deps.plan(groups, pins, {"packages": {}, "commands": {}})
+        self.assertEqual(result["mise_install"], ["mise", "install", "core:node@24.0.0",
+                         "core:java@temurin-21.0.9+10", "npm:@openai/codex@1.2.3"])
+
+    def test_pins_reject_floating_and_unsafe_versions(self):
+        groups = deps.select(["full"])
+        for value in ("node=latest", "node=24", "node=24.0", "node=24.0.0;id",
+                      "node=https://example.org", "node=24.0.0/../../x",
+                      "npm:unknown=1.2.3", "node=--force"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                deps.parse_pins([value], groups)
+
+    def test_duplicate_and_out_of_profile_pins(self):
+        with self.assertRaises(ValueError):
+            deps.parse_pins(["node=24.0.0", "node=24.0.1"], deps.select(["developer"]))
+        with self.assertRaises(ValueError):
+            deps.parse_pins(["codex=1.2.3"], deps.select(["foundation"]))
+
+    def test_plan_never_automates_system_packages_or_login(self):
+        groups = deps.select(["full"])
+        result = deps.plan(groups, {}, {"packages": {"docker": "missing", "git": "installed"},
+                                       "commands": {"codex": "not-on-path"}})
+        self.assertEqual(result["mise_install"], [])
+        self.assertIn("sudo pacman -Syu --needed docker", result["manual"][0])
+        self.assertNotIn("git", result["manual"][0])
+        self.assertTrue(any("login" in line for line in result["manual"]))
+
+    def test_pins_file_rejects_duplicate_and_non_string(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pins.json"
+            path.write_text('{"node":"24.0.0","node":"24.0.1"}')
+            with self.assertRaises(ValueError):
+                deps.read_pins(path)
+            path.write_text(json.dumps({"node": 24}))
+            with self.assertRaises(ValueError):
+                deps.read_pins(path)
+            path.write_text(json.dumps({"node": "24.0.0"}))
+            self.assertEqual(deps.read_pins(path), ["node=24.0.0"])
+
+    def test_inventory_without_pacman_does_not_claim_packages_missing(self):
+        with patch.object(deps.Path, "is_file", return_value=False), \
+             patch.object(deps.shutil, "which", return_value=None), \
+             patch.object(deps.subprocess, "run") as run:
+            result = deps.inventory(deps.select(["foundation"]))
+            self.assertEqual(set(result["packages"].values()), {"unknown"})
+            self.assertEqual(set(result["commands"].values()), {"not-on-path"})
+            run.assert_not_called()
+
+    def test_dry_run_never_invokes_installer(self):
+        with patch.object(deps.os, "geteuid", return_value=1000), \
+             patch.object(deps, "inventory", return_value={"packages": {}, "commands": {}}), \
+             patch.object(deps.subprocess, "run") as run, \
+             patch("sys.argv", ["elkashyel-deps", "install", "--profile", "ai",
+                                "--pin", "codex=1.2.3", "--dry-run"]):
+            deps.main()
+            run.assert_not_called()
+
+    def test_apply_only_runs_explicit_user_install(self):
+        with patch.object(deps.os, "geteuid", return_value=1000), \
+             patch.object(deps, "inventory", return_value={"packages": {}, "commands": {}}), \
+             patch.object(deps.shutil, "which", return_value="/usr/bin/mise"), \
+             patch.object(deps.subprocess, "run") as run, \
+             patch("sys.argv", ["elkashyel-deps", "install", "--profile", "developer",
+                                "--pin", "node=24.0.0", "--apply"]):
+            deps.main()
+            run.assert_called_once_with(["mise", "install", "core:node@24.0.0"],
+                                        cwd=Path.home(), check=True)
+
+    def test_root_is_refused_even_for_plan(self):
+        with patch.object(deps.os, "geteuid", return_value=0), \
+             patch("sys.argv", ["elkashyel-deps", "doctor"]), \
+             patch.object(deps, "inventory") as inventory:
+            with self.assertRaises(SystemExit):
+                deps.main()
+            inventory.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
