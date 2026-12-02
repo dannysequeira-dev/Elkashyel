@@ -1,0 +1,62 @@
+# Dependency management — Foundation v11 preview
+
+The unprivileged dependency helper is independent of the configuration installer and the privileged lockscreen helper. It inventories the existing workstation and plans explicit installations. No packages, daemon settings, group membership, shell defaults, authentication, credentials or system files are changed by a plan.
+
+## Dependency profiles
+
+These are dependency profiles, not the existing five configuration staging profiles. They may be selected repeatedly; groups are additive and deduplicated.
+
+| Profile | Scope |
+| --- | --- |
+| foundation / desktop | Git and CLI utilities; terminal, editor and existing Omarchy runtime |
+| developer | Base tools, compiler prerequisites, Node.js, Python, Java, Go, Rust, .NET and pnpm |
+| containers | Docker and Docker Compose packages |
+| ai | Developer prerequisites, Claude Code and OpenAI Codex CLI |
+| full | Base, desktop, developer, containers and both coding agents |
+| ignideck | Optional integration inventory; excluded from full by design |
+
+## Inventory and planning
+
+Run as a regular user:
+
+```bash
+python3 bin/elkashyel-deps doctor --profile full
+python3 bin/elkashyel-deps plan --profile full --profile ignideck --json
+```
+
+The package inventory queries the local Pacman database without synchronization or network access. A PATH result is not a version or functional health check; shims can exist without an active tool. Alternative providers and upstream-managed binaries need review. A missing package does not necessarily imply a missing executable. Omarchy, Hyprland and Quickshell remain upstream-managed. The helper prints a candidate system package command for review only; do not blindly perform a system upgrade on a pinned Try Omarchy guest. It never executes Pacman installation, sudo, an AUR helper or a remote shell installer.
+
+## Exact user tool versions
+
+Mise manages user runtime versions rather than replacing system Python or global packages. Supply an explicit release for each desired tool. Examples below demonstrate the syntax, not an approved workstation lockfile or a claim that these example releases are suitable.
+
+```bash
+python3 bin/elkashyel-deps install --profile developer --pin node=24.0.0 --dry-run
+```
+
+After reviewing the selected release, add `--apply` instead of `--dry-run` to execute the planned `mise install` command. Existing user Mise configuration and installation sources must be trusted by the operator. Mise handles installation and reuse; the helper does not force reinstalls or update global defaults. Activation is separate (`mise use` or `mise exec` with a reviewed version). Network access may be required for an actual installation.
+
+Pins can also be supplied through `--pins-file <path>`, a JSON object mapping tool names to exact release strings. Duplicate or out-of-profile keys, moving aliases, arbitrary backend identifiers and unsafe version strings are refused. Accepted keys are node, python, java, go, rust, dotnet, pnpm and codex. Actual version availability, Java vendor syntax, runtime build requirements and third-party installer support must be verified by Mise; a syntactically valid release string is not proof of availability.
+
+The tool versions for the reference VM have not yet been selected or committed. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
+
+## AI tools
+
+- [Claude Code native installation](https://code.claude.com/docs/en/setup): operator-reviewed manual installation using the official vendor instructions; no automatic execution of remote installer scripts or authentication.
+- [OpenAI Codex CLI](https://github.com/openai/codex): explicit exact release of the official `@openai/codex` npm package via Mise's npm backend. Requires a suitable active Node runtime where applicable and a compatible Mise version; this backend path needs end-to-end testing on the VM. Authentication, sandbox and approval settings remain under the user's control.
+- [Ignideck](https://github.com/dannysequeira-dev/ignideck): separately selected inventory; integration is the next phase, not automatically installed.
+
+No API keys, login tokens, model routing settings or agent permission policies are read, generated or modified by this helper. Codex and Claude Code are independent tools; no subscription or API access is provisioned.
+
+## Docker
+
+Package inventory does not verify Docker daemon or Compose readiness. Enabling the service or granting access to the Docker socket has security implications; this remains an explicit operator decision. The helper never adds users to the docker group.
+
+## References and acceptance gates
+
+- [Mise core runtimes](https://mise.jdx.dev/core-tools.html)
+- [Mise npm backend](https://mise.jdx.dev/dev-tools/backends/npm.html)
+- [Codex official repository](https://github.com/openai/codex)
+- [Claude Code installation](https://code.claude.com/docs/en/setup)
+
+Offline tests exercise profile selection, fixed backend plans, pin validation, no-op planning, explicit apply dispatch and root refusal using mocks. They do not verify package availability, actual downloads, runtime installation, Docker services or AI authentication. Before merge, run the suite and inspect full inventory on the prototype VM. Before a release, validate actual pinned installs, repeat execution, activation, clean guest provisioning, supply-chain constraints and recovery for external package managers.
