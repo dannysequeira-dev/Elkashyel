@@ -68,9 +68,36 @@ source modules/terminal/.config/elkashyel/zsh/interactive.zsh
 
 Prefer a fresh disposable interactive shell for each test to avoid double-loading hooks. Atuin requests disabled auto-sync, update checks, and immediate execution; verify effective settings against the installed version. Do not log in, import history, enable AI session tracking or configure sync as part of acceptance. Local shell history is sensitive: built-in secret filters are not exhaustive. Never put secrets directly on command lines. direnv may execute already-authorized .envrc files; never authorize unfamiliar repository code. Test it with a harmless temporary .envrc and explicit direnv allow.
 
+## Permanent shell deployment
+
+For an existing active managed Zsh, review and apply a narrow transactional update:
+
+```bash
+python3 bin/elkashyel update --component zsh
+python3 bin/elkashyel update --component zsh --apply
+```
+
+The command verifies the active .zshrc snapshot and the two installed terminal sources against the receipt. It changes only the managed terminal sources and receipt, not .zshrc, the other active components, or live sessions. The latest transaction can be reversed using the normal rollback command, provided no later transaction or conflicting edit intervenes. Open a new terminal after deployment.
+
+Configure explicit user-level Mise defaults for the verified runtimes (this writes the user's Mise configuration, outside the Elkashyel journal):
+
+```bash
+mise use -g aqua:Schniz/fnm@1.39.0 aqua:pnpm/pnpm@12.25.1 core:dotnet@10.0.404
+```
+
+The Zsh overlay initializes a working fnm after native Omarchy startup, with automatic directory selection and engine resolution disabled. Set ELKASHYEL_ENABLE_FNM=0 before sourcing to opt out. No runtime is installed by the overlay. Verify the selected default and project-specific Node versions in a fresh terminal; do not assume precedence across all projects.
+
+To explicitly persist the verified local Atuin and direnv hooks, create empty user-owned marker files:
+
+```bash
+touch ~/.config/elkashyel/enable-atuin ~/.config/elkashyel/enable-direnv
+```
+
+Remove the corresponding marker to disable it on subsequent startups, or set ELKASHYEL_ENABLE_ATUIN=0 / ELKASHYEL_ENABLE_DIRENV=0 before sourcing. These optional markers are outside the managed receipt. The hooks do not migrate or delete history, credentials or authorized .envrc files.
+
 ## Workspace recovery
 
-The tmux overlay already declares resurrect and continuum, sets a 15-minute save interval, disables pane-content capture and requests restoration of layout. Verify TPM and both plugin directories locally; do not reinstall or replace an existing checkout automatically. Saving and restoring does not preserve live processes, agent execution state, terminal contents, secrets or unsaved editor buffers. Test in an isolated tmux server, not the current working session.
+The tmux overlay already declares resurrect and continuum, sets a 15-minute save interval, disables pane-content capture and requests restoration of layout. Verify TPM and both plugin directories locally; do not reinstall or replace an existing checkout automatically. The reference VM installed [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect/tree/cff343cf9e81983d3da0c8562b01616f12e8d548) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum/tree/0698e8f4b17d6454c71bf5212895ec055c578da0) at these exact commits under ~/.tmux/plugins. Recovery behavior is not yet validated. Saving and restoring does not preserve live processes, agent execution state, terminal contents, secrets or unsaved editor buffers. Test in an isolated tmux server, not the current working session.
 
 ## Acceptance
 
