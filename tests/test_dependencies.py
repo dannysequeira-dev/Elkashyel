@@ -32,7 +32,7 @@ class DependencyTests(unittest.TestCase):
         pins = deps.parse_pins(["node=24.0.0", "codex=1.2.3", "java=temurin-21.0.9+10"], groups)
         result = deps.plan(groups, pins, {"packages": {}, "commands": {}})
         self.assertEqual(result["mise_install"], ["mise", "install", "core:node@24.0.0",
-                         "core:java@temurin-21.0.9+10", "npm:@openai/codex@1.2.3"])
+                         "core:java@temurin-21.0.9+10", "aqua:openai/codex@1.2.3"])
 
     def test_pins_reject_floating_and_unsafe_versions(self):
         groups = deps.select(["full"])
