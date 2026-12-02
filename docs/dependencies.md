@@ -24,7 +24,7 @@ python3 bin/elkashyel-deps doctor --profile full
 python3 bin/elkashyel-deps plan --profile full --profile ignideck --json
 ```
 
-The package inventory queries the local Pacman database without synchronization or network access. A PATH result is not a version or functional health check; shims can exist without an active tool. Alternative providers and upstream-managed binaries need review. A missing package does not necessarily imply a missing executable. Omarchy, Hyprland and Quickshell remain upstream-managed. The helper prints a candidate system package command for review only; do not blindly perform a system upgrade on a pinned Try Omarchy guest. It never executes Pacman installation, sudo, an AUR helper or a remote shell installer.
+The package inventory queries the local Pacman database without synchronization or network access. A PATH result is not a version or functional health check; shims can exist without an active tool. Alternative providers and upstream-managed binaries need review. A missing package does not necessarily imply a missing executable. Omarchy, Hyprland and Quickshell remain upstream-managed. The helper lists missing package candidates only, not upgrade commands. Existing PATH providers are reported separately as alternatives to review, not automatically replaced. Do not blindly perform a system upgrade on a pinned Try Omarchy guest. It never executes Pacman installation, sudo, an AUR helper or a remote shell installer.
 
 ## Exact user tool versions
 
@@ -38,7 +38,7 @@ After reviewing the selected release, add `--apply` instead of `--dry-run` to ex
 
 Pins can also be supplied through `--pins-file <path>`, a JSON object mapping tool names to exact release strings. Duplicate or out-of-profile keys, moving aliases, arbitrary backend identifiers and unsafe version strings are refused. Accepted keys are node, python, java, go, rust, dotnet, pnpm and codex. Actual version availability, Java vendor syntax, runtime build requirements and third-party installer support must be verified by Mise; a syntactically valid release string is not proof of availability.
 
-The tool versions for the reference VM have not yet been selected or committed. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
+The reference VM uses upstream-managed Mise 2026.10.25 and existing gh, Claude Code and Node installations. Preserve the upstream configuration; the exact development runtime and Codex pins have not yet been selected or committed. These pins are not a complete cryptographic lockfile: transitive dependencies, package artifact checksums, registry state and underlying Arch packages require separate release work. User installs are not transactional with the configuration or privileged journals; if Mise partially fails, inspect its state and repeat the reviewed command. Do not automatically remove shared runtime versions on rollback.
 
 ## AI tools
 
