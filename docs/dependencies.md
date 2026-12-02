@@ -73,6 +73,14 @@ node --version
 
 Use exact `.node-version` or `.nvmrc` in projects. Exit this shell to return to the original Omarchy session. Do not add competing automatic hooks to global startup files until their interaction with Mise's PATH hooks is tested; persistent shell integration is a separate acceptance gate. The isolated shell intentionally skips normal Zsh user configuration.
 
+## Interactive command correction
+
+The managed Zsh configuration binds double Escape in the Emacs keymap to a buffer-only sudo toggle. An empty buffer recalls the previous history entry; execution still requires Enter. This intentionally takes precedence over other double-Escape widgets.
+
+The correction command `fuck` is optional: use an existing The Fuck installation, or fall back to an existing pay-respects installation with its command-not-found hook disabled. The shell does not install either tool automatically. The Fuck 3.32 has compatibility issues with Python 3.14; an operator may test it in an isolated uv environment using `uv tool install --python 3.11 --with setuptools==80.9.0 thefuck==3.32`. This compatibility recipe has not been validated on the reference VM. Review corrections before accepting them: the original tool can re-run a previous command to gather its output. Do not enable automatic confirmation.
+
+See [The Fuck](https://github.com/nvbn/thefuck) and [pay-respects](https://github.com/iffse/pay-respects). Test the repository's interactive.zsh in a disposable interactive Zsh session before deploying through the managed installer. Do not edit the installed managed file directly.
+
 ## AI tools
 
 - [Claude Code native installation](https://code.claude.com/docs/en/setup): operator-reviewed manual installation using the official vendor instructions if absent; preserve the existing provider, with no automatic execution of remote installer scripts or authentication.
