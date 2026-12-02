@@ -15,13 +15,13 @@ PACKAGES = {
     "base": ("git", "github-cli", "curl", "jq", "unzip", "ripgrep", "fd", "mise", "python"),
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "neovim"),
     "developer": ("base-devel",),
-    "containers": ("docker", "docker-compose"),
+    "containers": ("docker", "docker-compose", "docker-buildx", "lazydocker"),
 }
 COMMANDS = {
     "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
     "developer": ("make", "gcc", "fnm", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
-    "containers": ("docker", "docker-compose"),
+    "containers": ("docker", "docker-compose", "lazydocker"),
     "ai": ("claude", "codex"),
     "ignideck": ("ignideck",),
 }
@@ -103,7 +103,7 @@ ALTERNATIVE_COMMANDS = {
     "ripgrep": "rg", "fd": "fd", "python": "python3",
     "foot": "foot", "zsh": "zsh", "starship": "starship",
     "tmux": "tmux", "fastfetch": "fastfetch", "neovim": "nvim",
-    "docker": "docker", "docker-compose": "docker-compose",
+    "docker": "docker", "docker-compose": "docker-compose", "lazydocker": "lazydocker",
 }
 
 
@@ -134,7 +134,9 @@ def plan(groups, pins, found):
     if "desktop" in groups:
         manual.append("Hyprland, Quickshell and Omarchy are upstream-managed; do not replace them here.")
     if "containers" in groups:
-        manual.append("Docker daemon, socket access and Compose readiness require separate operator review.")
+        manual.append("Docker Engine, Compose, Buildx and LazyDocker: verify package availability, local daemon, context and socket permissions separately. Buildx is a CLI plugin, not a standalone PATH command.")
+    if "containers" in groups:
+        manual.append("Rootless Docker is an optional separate setup; no daemon or socket changes are made.")
     if "ai" in groups:
         manual.append("Claude Code: preserve existing Omarchy provider; official setup if absent: https://code.claude.com/docs/en/setup.")
         manual.append("Codex: preserve existing Omarchy provider; optional explicit native release via Mise aqua backend. Login and sandbox configuration are manual.")
