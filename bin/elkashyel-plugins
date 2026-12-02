@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Review or provision fixed shell plugin checkouts; never execute plugin code."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+PLUGINS = {
+    "fzf-git": ("https://github.com/junegunn/fzf-git.sh.git",
+                "57ef995e245923ae05721e876c42100a1896ad6c", "fzf-git.sh"),
+    "fzf-tab": ("https://github.com/Aloxaf/fzf-tab.git",
+                "24105b15714bfec37989ed5c5b6e60f572253019", "fzf-tab.plugin.zsh"),
+}
+
+
+def git(*args):
+    return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *map(str, args)],
+                          check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def safe_root(home):
+    root = home
+    for part in (".local", "share", "elkashyel", "plugins"):
+        root = root / part
+        if root.is_symlink() or (root.exists() and not root.is_dir()):
+            raise ValueError("Unsafe plugin directory: " + str(root))
+    return root
+
+
+def status(root, name):
+    url, revision, entry = PLUGINS[name]
+    target = root / name
+    if target.is_symlink():
+        raise ValueError("Plugin symlink refused: " + str(target))
+    if not target.exists():
+        return "missing"
+    if not target.is_dir() or (target / ".git").is_symlink() or not (target / ".git").is_dir():
+        raise ValueError("Unmanaged plugin path: " + str(target))
+    if git("-C", target, "remote", "get-url", "origin") != url:
+        raise ValueError("Plugin remote differs: " + name)
+    if git("-C", target, "rev-parse", "HEAD") != revision:
+        raise ValueError("Plugin revision differs: " + name)
+    if git("-C", target, "status", "--porcelain", "--untracked-files=all", "--ignored"):
+        raise ValueError("Plugin checkout is modified: " + name)
+    if (target / entry).is_symlink() or not (target / entry).is_file():
+        raise ValueError("Plugin entry point missing or unsafe: " + name)
+    return "verified"
+
+
+def install(root, name):
+    if status(root, name) == "verified":
+        return
+    url, revision, _ = PLUGINS[name]
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".elkashyel-plugin-", dir=root) as staging:
+        stage = Path(staging) / name
+        git("clone", "--no-checkout", "--no-recurse-submodules", "--", url, stage)
+        git("-C", stage, "checkout", "--detach", revision)
+        if status(Path(staging), name) != "verified":
+            raise ValueError("Plugin verification failed: " + name)
+        target = root / name
+        if target.exists() or target.is_symlink():
+            raise ValueError("Plugin appeared during provisioning: " + name)
+        stage.rename(target)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("doctor", "install"))
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run without sudo")
+    if args.apply and args.command != "install":
+        parser.error("--apply requires install")
+    if not shutil.which("git"):
+        parser.error("Git is required")
+    root = safe_root(Path.home())
+    # Preflight all existing paths before mutating anything.
+    for name, (url, revision, _) in PLUGINS.items():
+        print(name, status(root, name), url, revision)
+    if args.apply:
+        for name in PLUGINS:
+            install(root, name)
+            print(name, status(root, name))
+    else:
+        print("Plan only; no plugins downloaded or executed.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))
