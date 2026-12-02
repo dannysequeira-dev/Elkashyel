@@ -20,7 +20,7 @@ PACKAGES = {
 COMMANDS = {
     "base": ("git", "gh", "curl", "jq", "unzip", "rg", "fd", "mise", "python3"),
     "desktop": ("foot", "zsh", "starship", "tmux", "fastfetch", "nvim", "hyprctl", "quickshell", "omarchy-shell"),
-    "developer": ("make", "gcc", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
+    "developer": ("make", "gcc", "fnm", "node", "python", "java", "go", "rustc", "cargo", "dotnet", "pnpm"),
     "containers": ("docker", "docker-compose"),
     "ai": ("claude", "codex"),
     "ignideck": ("ignideck",),
@@ -35,7 +35,8 @@ PROFILES = {
     "ignideck": ("base", "ignideck"),
 }
 TOOLS = {
-    "node": ("developer", "core:node"),
+    "fnm": ("developer", "aqua:Schniz/fnm"),
+    "node": ("developer", None),
     "python": ("developer", "core:python"),
     "java": ("developer", "core:java"),
     "go": ("developer", "core:go"),
@@ -61,7 +62,7 @@ def parse_pins(values, groups):
             raise ValueError("Unknown or out-of-profile pin: " + name)
         if name in pins:
             raise ValueError("Duplicate pin: " + name)
-        if not VERSION.fullmatch(version):
+        if not VERSION.fullmatch(version) or (name == "node" and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)):
             raise ValueError("Exact release required for " + name)
         pins[name] = version
     return pins
@@ -118,7 +119,8 @@ def plan(groups, pins, found):
         else:
             missing.append(name)
     unknown = [p for p, status in found["packages"].items() if status == "unknown"]
-    tools = [backend + "@" + pins[name] for name, (group, backend) in TOOLS.items() if name in pins]
+    tools = [backend + "@" + pins[name] for name, (group, backend) in TOOLS.items() if name in pins and backend]
+    fnm_install = ["fnm", "install", pins["node"]] if "node" in pins else []
     unpinned = [name for name, (group, _) in TOOLS.items() if group in groups and name not in pins]
     manual = []
     if alternative:
@@ -127,6 +129,8 @@ def plan(groups, pins, found):
         manual.append("Missing package candidates (review with Omarchy; no upgrade command generated): " + ", ".join(missing))
     if unknown:
         manual.append("Pacman inventory unavailable; review system packages manually.")
+    if "developer" in groups:
+        manual.append("Node development: fnm; preserve Omarchy Mise Node. Shell activation is separate.")
     if "desktop" in groups:
         manual.append("Hyprland, Quickshell and Omarchy are upstream-managed; do not replace them here.")
     if "containers" in groups:
@@ -139,6 +143,7 @@ def plan(groups, pins, found):
     return {"groups": list(groups), **found, "alternative_providers": alternative,
             "missing_package_candidates": missing, "pins": pins, "unpinned": unpinned,
             "mise_install": ["mise", "install", *tools] if tools else [],
+            "fnm_install": fnm_install,
             "manual": manual}
 
 
@@ -175,20 +180,27 @@ def main():
             print("REVIEW", line)
         if result["mise_install"]:
             print("USER INSTALL", shlex.join(result["mise_install"]))
-        else:
+        if result["fnm_install"]:
+            print("NODE INSTALL", shlex.join(result["fnm_install"]))
+        if not result["mise_install"] and not result["fnm_install"]:
             print("No exact user tool versions selected.")
     if not args.apply:
         if not args.json:
             print("Plan only; no installation or activation performed.")
         return
-    if not result["mise_install"]:
+    if not result["mise_install"] and not result["fnm_install"]:
         raise ValueError("Provide reviewed exact pins before applying")
-    if not shutil.which("mise"):
+    if result["mise_install"] and not shutil.which("mise"):
         raise ValueError("Mise is missing; resolve the system package plan first")
+    if result["fnm_install"] and not shutil.which("fnm"):
+        raise ValueError("fnm is not on PATH; provision and activate fnm separately before installing Node")
     # Use the user's existing trusted mise installation and configuration.
     # Never use sudo, rewrite global defaults, force upgrades or authenticate.
-    subprocess.run(result["mise_install"], cwd=Path.home(), check=True)
-    print("Mise install completed; review active versions separately. No global defaults changed by this helper.")
+    if result["mise_install"]:
+        subprocess.run(result["mise_install"], cwd=Path.home(), check=True)
+    if result["fnm_install"]:
+        subprocess.run(result["fnm_install"], cwd=Path.home(), check=True)
+    print("User install completed; review active versions separately. No global defaults changed by this helper.")
 
 
 if __name__ == "__main__":
