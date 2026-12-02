@@ -31,8 +31,9 @@ class DependencyTests(unittest.TestCase):
         groups = deps.select(["ai"])
         pins = deps.parse_pins(["node=24.0.0", "codex=1.2.3", "java=temurin-21.0.9+10"], groups)
         result = deps.plan(groups, pins, {"packages": {}, "commands": {}})
-        self.assertEqual(result["mise_install"], ["mise", "install", "core:node@24.0.0",
+        self.assertEqual(result["mise_install"], ["mise", "install",
                          "core:java@temurin-21.0.9+10", "aqua:openai/codex@1.2.3"])
+        self.assertEqual(result["fnm_install"], ["fnm", "install", "24.0.0"])
 
     def test_pins_reject_floating_and_unsafe_versions(self):
         groups = deps.select(["full"])
@@ -102,13 +103,34 @@ class DependencyTests(unittest.TestCase):
     def test_apply_only_runs_explicit_user_install(self):
         with patch.object(deps.os, "geteuid", return_value=1000), \
              patch.object(deps, "inventory", return_value={"packages": {}, "commands": {}}), \
-             patch.object(deps.shutil, "which", return_value="/usr/bin/mise"), \
+             patch.object(deps.shutil, "which", return_value="/usr/bin/fnm"), \
              patch.object(deps.subprocess, "run") as run, \
              patch("sys.argv", ["elkashyel-deps", "install", "--profile", "developer",
                                 "--pin", "node=24.0.0", "--apply"]):
             deps.main()
-            run.assert_called_once_with(["mise", "install", "core:node@24.0.0"],
+            run.assert_called_once_with(["fnm", "install", "24.0.0"],
                                         cwd=Path.home(), check=True)
+
+    def test_fnm_bootstrap_and_node_are_separate(self):
+        groups = deps.select(["developer"])
+        pins = deps.parse_pins(["fnm=1.39.0", "node=24.23.0"], groups)
+        result = deps.plan(groups, pins, {"packages": {}, "commands": {}})
+        self.assertEqual(result["mise_install"], ["mise", "install", "aqua:Schniz/fnm@1.39.0"])
+        self.assertEqual(result["fnm_install"], ["fnm", "install", "24.23.0"])
+        with patch.object(deps.os, "geteuid", return_value=1000), \
+             patch.object(deps, "inventory", return_value={"packages": {}, "commands": {}}), \
+             patch.object(deps.shutil, "which", return_value=None), \
+             patch.object(deps.subprocess, "run") as run, \
+             patch("sys.argv", ["elkashyel-deps", "install", "--profile", "developer",
+                                "--pin", "node=24.23.0", "--apply"]):
+            with self.assertRaisesRegex(ValueError, "fnm is not on PATH"):
+                deps.main()
+            run.assert_not_called()
+
+    def test_node_pin_rejects_ranges_and_vendor_suffixes(self):
+        for version in ("24", "24.0.0-rc.1", "v-24.0.0", "24.0.0+build"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                deps.parse_pins(["node=" + version], deps.select(["developer"]))
 
     def test_root_is_refused_even_for_plan(self):
         with patch.object(deps.os, "geteuid", return_value=0), \
