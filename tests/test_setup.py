@@ -80,7 +80,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_fresh_plan_defers_activation_and_is_read_only(self):
-        output = self.cli("--dry-run", "--activate", "core")
+        output = self.cli("--dry-run", "--activate", "fastfetch")
         self.assertIn("DEFER activation checks", output)
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -92,6 +92,7 @@ class SetupTests(unittest.TestCase):
         self.assertIn("SKIP staging", self.cli("--apply"))
         self.assertEqual(len(self.transactions()), 1)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_core_activation_and_repeat_on_active_home(self):
         command = ("--apply", "--activate", "core")
         self.cli(*command)
@@ -111,6 +112,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "my configuration")
         self.assertEqual(self.transactions(), [])
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_all_activation_plans_checked_before_any_activation(self):
         # Hyprland needs the captured legacy blocks; they do not exist here.
         output = self.cli("--apply", "--activate", "core", "--activate", "hyprland", success=False)
@@ -122,6 +124,7 @@ class SetupTests(unittest.TestCase):
         self.cli("--apply", "--activate", "core")
         self.assertEqual(len(self.transactions()), 5)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_active_stage_drift_refused_without_deactivation(self):
         self.cli("--apply", "--activate", "core")
         source = self.home / ".config/elkashyel/starship.toml"

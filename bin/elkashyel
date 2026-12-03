@@ -647,6 +647,12 @@ fi
 '''
 
 
+def require_zsh():
+    path = "/usr/bin/zsh"
+    if not os.path.isfile(path) or not os.access(path, os.X_OK):
+        raise ValueError("Required executable /usr/bin/zsh is missing or not executable; install Zsh using the reviewed system package procedure before activating terminal components")
+
+
 def clean_foot_config(overlay):
     if overlay.count(b'[main]\n') != 1 or re.search(rb'(?m)^\s*shell\s*=', overlay):
         raise ValueError('Unexpected staged Foot shell settings')
@@ -678,6 +684,10 @@ def activate_component(args, owned, before_state, state, apply):
         after = saved['before']
         del new_state[component]
     else:
+        # Both tmux configurations and clean Foot explicitly launch /usr/bin/zsh.
+        # Keep deactivation available if the package disappears.
+        if component == 'tmux' or (args.clean and component in {'zsh', 'foot'}):
+            require_zsh()
         if component == 'tmux' and ((HOME / '.tmux.conf').exists() or (HOME / '.tmux.conf').is_symlink()):
             raise ValueError('Alternative ~/.tmux.conf exists; review configuration precedence before activation')
         if component in state:

@@ -226,9 +226,18 @@ def check_ignideck(home):
     print("DEFER Ignideck native preview until explicit apply; upstream version probes may invoke existing wrappers.")
 
 
+def require_zsh():
+    path = "/usr/bin/zsh"
+    if not os.path.isfile(path) or not os.access(path, os.X_OK):
+        raise ValueError("Required executable /usr/bin/zsh is missing or not executable; install Zsh using the reviewed system package procedure before activating terminal components")
+
+
 def preflight(args, home):
     print("Elkashyel unified setup — " + ("APPLY (preflight)" if args.apply else "PLAN ONLY"), flush=True)
     print("Profile:", args.profile, "| Activation:", ", ".join(args.components) or "none", flush=True)
+    # Enforce prerequisites before staging or any activation, including fresh homes.
+    if "tmux" in args.components or (args.clean and {"zsh", "foot"}.intersection(args.components)):
+        require_zsh()
     count = stage_plan(args.profile)
     active = active_components(home)
     if count and active:

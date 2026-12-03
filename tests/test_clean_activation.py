@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import shutil
+import importlib.machinery
+import importlib.util
+from unittest.mock import patch
 import tempfile
 import unittest
 
@@ -191,6 +193,7 @@ class CleanActivationTests(unittest.TestCase):
         self.put(".config/nvim/lua/plugins/zz-midnight-azure.lua", "-- legacy")
         self.activate("nvim", "--apply", success=False)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_clean_zsh_preserves_bash_and_reverses(self):
         bashrc = self.put(".bashrc", "# native Bash startup\n")
         profile = self.put(".bash_profile", '[[ -f ~/.bashrc ]] && . ~/.bashrc\n')
@@ -216,13 +219,14 @@ class CleanActivationTests(unittest.TestCase):
         self.activate("zsh", "--apply", success=False)
         self.assertEqual(p.read_bytes(), b"# user configuration\n")
 
-    @unittest.skipUnless(shutil.which("zsh"), "Zsh not installed")
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_generated_clean_zsh_syntax(self):
         self.activate("zsh", "--apply")
         r = subprocess.run(["zsh", "-n", str(self.home / ".zshrc")],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_clean_foot_selects_zsh_without_changing_login(self):
         p = self.put(".config/foot/foot.ini", "[main]\nfont=monospace\n")
         before = p.read_bytes()
@@ -233,12 +237,45 @@ class CleanActivationTests(unittest.TestCase):
         self.cli("deactivate", "--component", "foot", "--apply")
         self.assertEqual(p.read_bytes(), before)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_clean_core_requires_zsh_selection_for_foot(self):
         self.cli("--clean", "--activate", "foot", "--dry-run", setup=True, success=False)
         self.cli("--clean", "--activate", "core", "--dry-run", setup=True)
         self.cli("--clean", "--activate", "core", "--apply", setup=True)
         self.assertIn(b"shell=/usr/bin/zsh", (self.home / ".config/foot/foot.ini").read_bytes())
         self.assertIn("Setup completed", self.cli("--clean", "--activate", "core", "--apply", setup=True))
+
+    def test_zsh_prerequisite_rejects_missing_or_nonexecutable_file(self):
+        for helper in ("elkashyel", "elkashyel-setup"):
+            loader = importlib.machinery.SourceFileLoader("test_" + helper, str(ROOT / "bin" / helper))
+            spec = importlib.util.spec_from_loader(loader.name, loader)
+            module = importlib.util.module_from_spec(spec)
+            loader.exec_module(module)
+            for exists, executable in ((False, False), (True, False), (True, True)):
+                with self.subTest(helper=helper, exists=exists, executable=executable):
+                    with patch.object(module.os.path, "isfile", return_value=exists), patch.object(module.os, "access", return_value=executable):
+                        if exists and executable:
+                            module.require_zsh()
+                        else:
+                            with self.assertRaisesRegex(ValueError, "/usr/bin/zsh"):
+                                module.require_zsh()
+
+    @unittest.skipIf(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Requires a guest without Zsh")
+    def test_missing_zsh_refuses_activation_and_preserves_native_files(self):
+        foot = self.put(".config/foot/foot.ini", "[main]\nfont=monospace\n")
+        tmux = self.put(".config/tmux/tmux.conf", "# native tmux\n")
+        before = (foot.read_bytes(), tmux.read_bytes())
+        for component in ("zsh", "foot", "tmux"):
+            for mode in ("--dry-run", "--apply"):
+                flags = ("--clean",) if component != "tmux" else ()
+                output = self.cli("activate", "--component", component, *flags, mode, success=False)
+                self.assertIn("/usr/bin/zsh", output)
+        for mode in ("--dry-run", "--apply"):
+            output = self.cli("--clean", "--activate", "core", mode, setup=True, success=False)
+            self.assertIn("/usr/bin/zsh", output)
+        self.assertEqual((foot.read_bytes(), tmux.read_bytes()), before)
+        self.assertFalse((self.home / ".zshrc").exists())
+        self.assertFalse((self.home / ".local/state/elkashyel/activation.json").exists())
 
     def test_unified_clean_plan_and_apply(self):
         self.hypr()
