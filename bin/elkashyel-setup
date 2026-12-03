@@ -45,6 +45,8 @@ def parse(argv=None):
     mode.add_argument("--dry-run", action="store_true", help="local plan only (default)")
     parser.add_argument("--activate", choices=("core", *COMPONENTS), action="append", default=[],
                         help="explicit activation; repeat to select multiple components")
+    parser.add_argument("--clean", action="store_true",
+                        help="explicit native Hyprland, shell and LazyVim activation")
     parser.add_argument("--development-tools", action="store_true",
                         help="install pinned fnm, Node, pnpm and .NET; do not select global defaults")
     parser.add_argument("--plugins", action="store_true", help="provision pinned FZF shell plugins")
@@ -152,10 +154,17 @@ def active_components(home):
     return state
 
 
-def activation_plans(components, *, verify=False):
+def activation_command(name, mode, clean=False):
+    command = helper("elkashyel", "activate", "--component", name, mode)
+    if clean and name in ("hyprland", "shell", "nvim"):
+        command.append("--clean")
+    return command
+
+
+def activation_plans(components, *, verify=False, clean=False):
     for name in components:
         output = run("Verify active " + name if verify else "Activation plan: " + name,
-                     helper("elkashyel", "activate", "--component", name, "--dry-run"), capture=True)
+                     activation_command(name, "--dry-run", clean), capture=True)
         if verify and "Already active; 0 change(s)" not in output.splitlines():
             raise ValueError("Activation did not reach the expected state: " + name)
 
@@ -226,7 +235,7 @@ def preflight(args, home):
     if count and args.components:
         print("DEFER activation checks until sources are staged; no activation will occur before all selected plans pass.")
     else:
-        activation_plans(args.components)
+        activation_plans(args.components, clean=args.clean)
     inventory = helper("elkashyel-deps", "doctor", "--profile", args.profile)
     if args.development_tools:
         inventory.extend(("--profile", "developer"))
@@ -273,7 +282,7 @@ def apply(args, home):
                 raise ValueError("Staging still reports changes")
             # Fresh staging may be committed, but no activation or external
             # provisioning is allowed until every selected activation plan passes.
-            activation_plans(args.components)
+            activation_plans(args.components, clean=args.clean)
         else:
             print("SKIP staging: selected sources are already current.")
         if args.development_tools:
@@ -296,9 +305,9 @@ def apply(args, home):
             if shell_snapshot(home) != before:
                 raise ValueError(".zshrc changed during native installation; stop and review ownership")
         # Recheck after external tools and before the first activation.
-        activation_plans(args.components)
+        activation_plans(args.components, clean=args.clean)
         for name in args.components:
-            run("Activate " + name, helper("elkashyel", "activate", "--component", name, "--apply"))
+            run("Activate " + name, activation_command(name, "--apply", args.clean))
             completed.append("activation:" + name)
         for name in HOOKS:
             if getattr(args, name):
@@ -312,7 +321,7 @@ def apply(args, home):
             run("Ignideck local inventory", helper("elkashyel-ignideck", "doctor"))
         if stage_plan(args.profile):
             raise ValueError("Final configuration check reported drift")
-        activation_plans(args.components, verify=True)
+        activation_plans(args.components, verify=True, clean=args.clean)
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, KeyboardInterrupt):
         print("\nSetup stopped. Successful apply steps: " + (", ".join(completed) or "none reported"), file=sys.stderr)
         print("An unsuccessful child may still have partial state. Review helper history/reports, resolve conflicts, "

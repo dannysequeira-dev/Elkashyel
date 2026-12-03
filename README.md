@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-122%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-134%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v13 preview.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v14 candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -74,7 +74,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 122 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 134 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -84,7 +84,7 @@ python3 bin/elkashyel doctor --profile full
 python3 bin/elkashyel backup --apply
 ```
 
-Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. Shell and Hyprland migration are not general-purpose clean-install procedures.
+Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Hyprland, shell and LazyVim shapes; live compatibility is under test.
 
 ```bash
 python3 bin/elkashyel activate --component fastfetch --dry-run
@@ -143,7 +143,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [x] Unified setup coordinator — v13 existing reference VM acceptance
-- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation
+- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation in progress
 - [ ] Compatibility matrix, screenshots and release documentation
 - [x] License and community guidelines for original Elkashyel work
 - [ ] Complete upstream and asset provenance review
@@ -153,6 +153,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 
 - [Architecture](docs/architecture.md)
 - [Unified setup](docs/setup.md)
+- [Clean installation validation](docs/clean-install.md)
 - [Graphical screensaver and lock display experiment](docs/screensaver.md)
 - [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Dependency management and AI tools](docs/dependencies.md)

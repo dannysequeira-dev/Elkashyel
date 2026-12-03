@@ -8,6 +8,7 @@ import uuid
 import fcntl
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import sys
@@ -237,8 +238,25 @@ def activate_nvim(args, owned, before_state, state, apply):
         lazy = json.loads(extras_data)
         if lazy.get('version') != 8 or lazy.get('install_version') != 8:
             raise ValueError('Unsupported LazyVim configuration version; review required')
-        missing = {'lazyvim.plugins.extras.' + x for x in NVIM_EXTRAS} - set(lazy.get('extras', []))
-        if missing:
+        extras = lazy.get('extras', [])
+        if not isinstance(extras, list) or any(not isinstance(x, str) for x in extras) or len(set(extras)) != len(extras):
+            raise ValueError('Unexpected LazyVim extras format')
+        missing = {'lazyvim.plugins.extras.' + x for x in NVIM_EXTRAS} - set(extras)
+        if args.clean:
+            # The clean path must not adopt or remove an unknown old prototype.
+            for suffix in NVIM_LEGACY:
+                if snapshot(entry_path(base + suffix)) is not None:
+                    raise ValueError('Legacy editor plugin exists; use the reviewed migration instead')
+            for name in ('options', 'keymaps'):
+                startup = read(entry_path(base + 'lua/config/' + name + '.lua'))
+                if startup is None or b'midnight_azure.' in startup:
+                    raise ValueError('Missing native editor startup or legacy hook: ' + name)
+            if missing:
+                rel = base + 'lazyvim.json'
+                before = snapshot(entry_path(rel))
+                lazy['extras'] = extras + sorted(missing)
+                record(rel, before, packed((json.dumps(lazy, indent=2, ensure_ascii=False) + '\n').encode(), before['mode']))
+        elif missing:
             raise ValueError('Missing LazyVim extras: ' + ', '.join(sorted(missing)))
         for suffix in NVIM_FILES:
             source = '.config/elkashyel/overlays/nvim/' + suffix
@@ -267,7 +285,7 @@ def activate_nvim(args, owned, before_state, state, apply):
     for rel, change in changes.items():
         action = 'KEEP' if change['before'] == change['after'] else ('REMOVE' if change['after'] is None else 'CREATE' if change['before'] is None else 'UPDATE')
         print(action, rel)
-    print(args.command.upper(), 'nvim; original configuration preserved; LazyVim extras unchanged')
+    print(args.command.upper(), 'nvim; original configuration preserved; clean extras are journaled when selected')
     if not apply:
         print('Plan only')
         return
@@ -287,8 +305,143 @@ def migrate_hyprland(old, overlay):
 
 SHELL_LEGACY = {'plugins/dannysequeira-dev.clock/BarWidget.qml': '0dc1028a2c842bd59dd0da176be335fadd3957b637218bc6b66c02b4054d6871', 'plugins/dannysequeira-dev.clock/DashboardExtras.qml': 'c76e00a49edc1c664a8affe64df4997b0e8a026097caf302ecfdcd84a42adc98', 'plugins/dannysequeira-dev.clock/Model.js': '8a2645eb75b22d4ee4b278e19b5092a91638f4b3af9a704999f7cd86d7f1091e', 'plugins/dannysequeira-dev.clock/Panel.qml': '2bca5539871fc574680ee865183b1b77dbc3429e5476032cf3a24c34a68f59f9', 'plugins/dannysequeira-dev.clock/WallClock.qml': '369c0c5313a56b9963e6b1853ebf9294b666c3ec9aa9fa819f3becb024a5261d', 'plugins/dannysequeira-dev.clock/dashboard-notifications.py': 'e4d2e92230f91556fca79f57a7320263716e6f82b32df1383f99ed00743eebcd', 'plugins/dannysequeira-dev.clock/manifest.json': 'e9800d39a95436679e899ee5e0f253918a1008acae71b5ee0815a3aaeb7397bb', 'plugins/dannysequeira-dev.menu/BarWidget.qml': '78523bc579c76fa1df43ba3048ba1b156308d4dddf1f39fbe8c97bc66290b28a', 'plugins/dannysequeira-dev.menu/Menu.qml': 'c9fa521d5705bdf7924ebde0866944e35b66923d39ad721274a6e97723e78ffc', 'plugins/dannysequeira-dev.menu/MenuModel.js': '52178e52dddd6c553b4406c2a2a55122f3d55c632ef0075d923da84603e06caa', 'plugins/dannysequeira-dev.menu/manifest.json': '213eb48678538fea1d9fd6b6bebe75496cc35c0645e2c162e984042db5796b63', 'plugins/dannysequeira-dev.workspaces/Workspaces.qml': 'c097553e4d3648d891c805514c184ab3ecf87d63a93a0cfa2b1c676e352c338b', 'plugins/dannysequeira-dev.workspaces/manifest.json': 'ee5175c2c3837567697459a07fbfd986adda1cad80d125fe111f9efc6d3890de', 'extensions/omarchy-menu.jsonc': '2598036300701eac3742491bc4f8b2ecf127ee82264365fac35bd7b46eaaf5cb'}
 
+def clean_hyprland(old, overlay):
+    """Accept the inspected comment-only Omarchy looknfeel template, not custom code."""
+    if old is None or not old.startswith(b"-- Change the default Omarchy look'n'feel."):
+        raise ValueError('Expected the native Omarchy looknfeel template')
+    if any(line.strip() and not line.lstrip().startswith(b'--') for line in old.splitlines()):
+        raise ValueError('Existing executable Hyprland overrides; manual review required')
+    if any(marker in old for marker in (b'--[', b'MIDNIGHT', b'ELKASHYEL')):
+        raise ValueError('Unexpected comment block or custom Hyprland marker')
+    startup = read(entry_path('.config/hypr/hyprland.lua'))
+    if startup is None or sum(line.strip() == b'require("hypr.looknfeel")' for line in startup.splitlines()) != 1:
+        raise ValueError('Expected one native hypr.looknfeel import')
+    data = overlay.replace(b'-- BEGIN MIDNIGHT MOTION', b'-- BEGIN ELKASHYEL MOTION', 1).replace(
+        b'-- END MIDNIGHT MOTION', b'-- END ELKASHYEL MOTION', 1)
+    return old + (b'\n' if not old.endswith(b'\n') else b'') + b'\n' + data
+
+
+def unique_json(raw):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate JSON key: ' + key)
+            result[key] = value
+        return result
+    def invalid(value):
+        raise ValueError('Invalid JSON constant: ' + value)
+    value = json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
+    if not isinstance(value, dict):
+        raise ValueError('Expected a JSON object')
+    return value
+
+
+def jsonc_object(raw):
+    # Ignore comments and trailing commas outside strings only.
+    # Duplicate keys are refused rather than silently collapsed.
+    text = raw.decode('utf-8')
+    tokens = r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/'
+    text = re.sub(tokens, lambda m: m[0] if m[0].startswith('"') else ' ', text)
+    text = re.sub(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])',
+                  lambda m: m[0] if m[0].startswith('"') else '', text)
+    return unique_json(text)
+
+
+def merge_menu_extension(native, overlay):
+    if not native.lstrip().startswith(b'{'):
+        raise ValueError('Expected native menu JSONC object')
+    old, additions = jsonc_object(native), jsonc_object(overlay)
+    if set(old) & set(additions):
+        raise ValueError('Existing menu extension IDs conflict: ' + ', '.join(sorted(set(old) & set(additions))))
+    if not additions:
+        raise ValueError('Missing Elkashyel menu entries')
+    # Insert ahead of the existing contents; leave all native comments and bytes intact.
+    at = native.index(b'{') + 1
+    body = json.dumps(additions, indent=2, ensure_ascii=False).encode()[1:-1].rstrip()
+    merged = native[:at] + body + (b',' if old else b'') + b'\n' + native[at:]
+    if jsonc_object(merged) != {**additions, **old}:
+        raise ValueError('Menu merge verification failed')
+    return merged
+
+
+def clean_shell_changes(owned):
+    """Register three cloned widgets in an otherwise native schema-1 shell."""
+    base = '.config/omarchy/'
+    sources = '.config/elkashyel/overlays/omarchy/'
+    ids = {'omarchy.' + name: 'elkashyel.' + name for name in ('clock', 'menu', 'workspaces')}
+    plugin_root = entry_path(base + 'plugins')
+    if plugin_root.exists():
+        if not plugin_root.is_dir():
+            raise ValueError('Unexpected plugin root')
+        # Empty target directories may remain after a previous journaled rollback.
+        for directory in plugin_root.iterdir():
+            path = entry_path(base + 'plugins/' + directory.name)
+            if directory.name not in ids.values() or not path.is_dir() or any(path.iterdir()):
+                raise ValueError('Existing plugin content; use the legacy migration or review manually: ' + directory.name)
+    changes = {}
+    def managed(suffix):
+        rel = sources + suffix
+        data = read(entry_path(rel))
+        if data is None or owned.get(rel) != digest(data):
+            raise ValueError('Missing or modified installed source: ' + rel)
+        return data
+    for suffix in SHELL_LEGACY:
+        if not suffix.startswith('plugins/'):
+            continue
+        new_suffix = suffix.replace('dannysequeira-dev.', 'elkashyel.')
+        rel = base + new_suffix
+        if snapshot(entry_path(rel)) is not None:
+            raise ValueError('Existing plugin destination: ' + rel)
+        changes[rel] = {'before': None, 'after': packed(managed(new_suffix))}
+    rel = base + 'extensions/omarchy-menu.jsonc'
+    before = snapshot(entry_path(rel))
+    if before is None:
+        raise ValueError('Missing native Omarchy menu extension')
+    changes[rel] = {'before': before, 'after': packed(merge_menu_extension(contents(before), managed('extensions/omarchy-menu.jsonc')), before['mode'])}
+    rel = base + 'shell.json'
+    before = snapshot(entry_path(rel))
+    if before is None:
+        raise ValueError('Missing native shell.json')
+    config = unique_json(contents(before))
+    if config.get('version') != 1 or config.get('plugins') != []:
+        raise ValueError('Expected native shell schema 1 with no external plugins')
+    if any(marker in contents(before) for marker in (b'elkashyel.', b'dannysequeira-dev.')):
+        raise ValueError('Existing Elkashyel or legacy shell references')
+    bar = config.get('bar')
+    if not isinstance(bar, dict) or not isinstance(bar.get('layout'), dict):
+        raise ValueError('Unexpected native bar layout')
+    found = []
+    for widgets in bar['layout'].values():
+        if not isinstance(widgets, list):
+            raise ValueError('Unexpected native bar section')
+        for widget in widgets:
+            if not isinstance(widget, dict) or not isinstance(widget.get('id'), str):
+                raise ValueError('Unexpected native widget')
+            source = widget['id']
+            if source in ids:
+                found.append(source)
+                widget['id'] = ids[source]
+    if sorted(found) != sorted(ids):
+        raise ValueError('Expected exactly one of each native menu, clock and workspaces widget')
+    for key in ('disabledPlugins', 'cloneSourceRestores'):
+        values = config.get(key, [])
+        if not isinstance(values, list) or any(not isinstance(x, str) for x in values) or len(set(values)) != len(values):
+            raise ValueError('Unexpected clone configuration: ' + key)
+        if set(values) & (set(ids) | set(ids.values())):
+            raise ValueError('Existing clone/disabled state conflicts: ' + key)
+    # The menu is a multi-kind clone; the clock/workspace clones are bar-only.
+    config['disabledPlugins'] = config.get('disabledPlugins', []) + ['omarchy.menu']
+    config['cloneSourceRestores'] = config.get('cloneSourceRestores', []) + ['elkashyel.menu']
+    if bar.get('background') not in ('opaque', 'glassy'):
+        raise ValueError('Unexpected native bar background')
+    bar['background'] = 'glassy'
+    changes[rel] = {'before': before, 'after': packed((json.dumps(config, indent=2, ensure_ascii=False) + '\n').encode(), before['mode'])}
+    return changes
+
+
 def activate_shell(args, owned, before_state, state, apply):
-    # Migration of the captured prototype only. Never replace global shell defaults.
+    # Explicit native bootstrap or captured prototype migration. Keep other shell settings.
     if os.environ.get('XDG_CONFIG_HOME', str(HOME / '.config')) != str(HOME / '.config'):
         raise ValueError('Nonstandard Omarchy configuration location; review required')
     base = '.config/omarchy/'
@@ -308,6 +461,9 @@ def activate_shell(args, owned, before_state, state, apply):
     elif args.command == 'deactivate':
         print('Already inactive')
         return
+    elif args.clean:
+        changes = clean_shell_changes(owned)
+        new_state['shell'] = {'entries': changes.copy()}
     else:
         ids = {f'dannysequeira-dev.{name}': f'elkashyel.{name}' for name in ('clock', 'menu', 'workspaces')}
         for old_id, new_id in ids.items():
@@ -505,7 +661,8 @@ def activate_component(args, owned, before_state, state, apply):
             if data is None or owned.get(source) != digest(data):
                 raise ValueError("Missing or modified installed source: " + source)
         if component == 'hyprland':
-            data = migrate_hyprland(contents(before), read(entry_path(required[0])))
+            overlay = read(entry_path(required[0]))
+            data = clean_hyprland(contents(before), overlay) if args.clean else migrate_hyprland(contents(before), overlay)
         elif component != 'zsh':
             data = read(entry_path(required[0]))
         else:
@@ -552,8 +709,11 @@ def main():
     parser.add_argument('--profile', choices=['foundation','desktop','developer','ai','full'])
     parser.add_argument('--backup-id', help='exact backup filename stem for restore')
 
+    parser.add_argument('--clean', action='store_true', help='explicit native activation for Hyprland, shell or Neovim')
     parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell', 'screensaver'])
     args = parser.parse_args()
+    if args.clean and (args.command != 'activate' or args.component not in {'hyprland', 'shell', 'nvim'}):
+        parser.error('--clean is only valid for activate --component hyprland, shell or nvim')
     targeted_zsh = args.command == 'update' and args.component == 'zsh'
     if not targeted_zsh and (args.command in {'activate','deactivate'}) != bool(args.component):
         parser.error('activate/deactivate require --component; only update --component zsh also accepts it')

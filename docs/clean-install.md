@@ -1,0 +1,30 @@
+# Clean installation validation — Foundation v14 candidate
+
+## Clean VM baseline (2026-12-02, Costa Rica)
+
+Separate Try Omarchy guest; Arch Linux, Omarchy 4.5.0-15, kernel 7.2.15-arch1-1, Hyprland 0.57.2-1, Quickshell 0.3.2.r7.g2b4501a-1, tmux 3.8-1, Foot 1.28.0-2, Fastfetch 2.71.0-1. Native Bash login; no .zshrc. Git/Python/Mise and native Claude/Codex wrappers present; Node/uv shims are not functional version evidence. Zsh, fnm, Atuin, direnv and Docker were not found. 55 GiB available. No legacy Elkashyel files, native plugin directory empty. LazyVim config version/install_version 8 with neo-tree extra only.
+
+## First increment: native desktop and editor
+
+Explicit `--clean` selects native activation for Hyprland, shell and Neovim while preserving the existing migration path. The new native Hyprland path accepts only the inspected comment-only template and a native import; it appends the reviewed overlay. Shell requires native schema 1, empty third-party plugin state and exactly one of each native clock, workspace and launcher widget. It installs the three verified staged clones, preserves other layout and idle/dock settings, changes bar background to glassy, and records clone restoration only for the multi-kind launcher. The menu extension merge preserves native comments and nonconflicting keys, refusing duplicates. The LazyVim path adds missing reviewed extras while preserving existing fields, and records changes in the same transaction. All three support existing transactional recovery; external LazyVim changes to the journaled configuration may require manual reconciliation.
+
+Registry behavior was checked against the public upstream PluginRegistry implementation (https://github.com/omacom/omarchy/blob/quattro/shell/services/PluginRegistry.qml). That branch is not proof of compatibility with the installed package version; live verification on this guest is required. No root changes, native authentication, automatic theme selection or live shell restart are made.
+
+```bash
+python3 -m unittest discover -s tests -v
+./install.sh --dry-run
+./install.sh --apply
+./install.sh --dry-run --clean --activate hyprland --activate shell --activate nvim
+```
+
+Review all plans and preserve a VM snapshot. Apply the selected desktop components only after reviewing native extension conflicts and package/runtime compatibility. No installation is claimed complete yet. First verify the stock Quickshell registry, native extension, package database consistency and baseline runtime; do not replace or update packages blindly. Do not start Neovim plugin synchronization until the configuration plan is reviewed.
+
+## Remaining v14 gates
+
+- Native Zsh startup and Foot/tmux integration: preserve Bash login, Omarchy PATH/Mise/Starship initialization and native wrappers; inspect installed configuration before choosing a startup mechanism.
+- Review package candidates against the local Pacman database. No partial upgrades, no automatic privileged installs, no Docker socket permission changes. Use supported Omarchy provisioning and snapshot recovery.
+- Provision explicit pinned development tools, productivity hooks, shell/tmux plugins, native Ignideck and runtime defaults without replacing upstream-managed providers.
+- Select the native theme, test Hyprland config errors, Quickshell launcher/apps/dashboard/workspaces, native lock and idle behavior, editor runtime and terminal behavior. Record exact versions and logs.
+- Repeat installation, reboot and verify, test deactivation/rollback on a disposable snapshot; verify the original reference VM remains compatible.
+
+Do not merge the candidate until the previous v13 PR is merged, CI passes for the final branch, and the clean guest acceptance is reviewed.
