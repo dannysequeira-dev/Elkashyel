@@ -1,4 +1,4 @@
-# Optional Ignideck integration — Foundation v12 candidate
+# Optional Ignideck integration — Foundation v12 preview
 
 Ignideck remains a separate project and is excluded from all default and full configuration/dependency profiles. Its release v0.1.0-alpha.1 resolves to commit `575b1e3c1ee5acd019d7a7cd8b4f1c4fdd8763e9` (annotated tag, unsigned); see [release](https://github.com/dannysequeira-dev/ignideck/releases/tag/v0.1.0-alpha.1). Exact commit and local checkout checks are not a signature or a complete supply-chain audit.
 
@@ -86,4 +86,18 @@ OmniRoute configuration is deliberately outside this helper: only the user may o
 
 ## Evidence and limitations
 
-Offline unit tests validate the local orchestration contract, path checks, explicit opt-in, fixed native arguments and shell behavior with test doubles. Full Linux desktop installation, optional plugins, real native Claude login, clean installation, runtime rollback and routed isolation require separate VM evidence. A passing CI run is not that evidence. No privileged system changes are made by this adapter.
+### Reference VM evidence — December 2, 2026 (Costa Rica)
+
+- 99/99 local automated tests passed in 16.361 seconds, including Zsh syntax and integration tests. [PR CI run 47020350190](https://github.com/dannysequeira-dev/Elkashyel/actions/runs/47020350190) passed for the implementation commit.
+- Exact release checkout verified; the second checkout did not clone again. Native offline preview passed.
+- Native installation completed on Arch/Linux x64 with Node 24.23.0 and existing Claude Code 2.1.334 (lock 2.1.332; no replacement). Ponytail 5.3.3, Agent Skills 0.6.18, Claude Code Setup 1.0.0, Graphify 0.9.119, Spec Kit 1.2.6 and the pinned Task Observer 3.12.0 source were installed or fetched as appropriate; scoped doctor verified them. Secret Service was available, and Claude Auto state was owner-only. Existing theme was kept.
+- The .zshrc SHA-256 remained identical before and after native installation and targeted overlay activation. Zsh exposed ignideck, claude-native and claude-auto as functions while Claude and Codex remained commands.
+- Node 24.23.0, pnpm 12.25.1, .NET 10.0.404 and the existing FZF-Tab, Atuin, FZF and double-Escape bindings remained intact. Elkashyel doctor reported zero changes and the working tree was clean.
+- A second native installation recorded a completed run. The marker was absent during the disable test and functions disappeared; explicit re-enable restored them without another native install. Doctor again reported zero changes.
+- The maintainer reported successful final reboot/persistence and tmux/Neovim terminal checks. Raw output for those final checks was not retained in the acceptance discussion.
+
+### Remaining limitations
+
+The full second-install plan and raw final reboot/secondary-terminal logs were not supplied; do not claim byte-for-byte idempotency. The hook disable/re-enable test is not a full Ignideck rollback. Actual native authentication and model delegation, end-to-end Claude Auto inference, complete upstream uninstall/recovery, clean-machine installation and routed isolation are unverified. OmniRoute was excluded and remained stopped. The Docker service and Compose 5.8.1 were present, and privileged Docker reported Engine 29.10.1; the unprivileged user initially lacked socket access, so native acceptance does not establish unprivileged Docker access. No automatic Docker group or privileged system modification is made by this adapter.
+
+The upstream tag is unsigned and the pinned commit is not a full supply-chain audit. Acceptance is restricted to this reference VM, not a general Linux release claim.
