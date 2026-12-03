@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-134%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-139%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -74,7 +74,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 134 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 139 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -84,7 +84,7 @@ python3 bin/elkashyel doctor --profile full
 python3 bin/elkashyel backup --apply
 ```
 
-Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Hyprland, shell and LazyVim shapes; live compatibility is under test.
+Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Zsh, Foot, Hyprland, shell and LazyVim shapes; live compatibility is under test.
 
 ```bash
 python3 bin/elkashyel activate --component fastfetch --dry-run

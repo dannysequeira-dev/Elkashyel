@@ -619,6 +619,40 @@ omarchy-launch-screensaver() {
     commit_changes(changes, args.command)
 
 
+# Clean startup is deliberately separate from the existing Zsh migration.
+# Source only the native environment bootstrap, never Bash's interactive rc.
+CLEAN_ZSHRC = b'''# Elkashyel native Zsh startup (Bash remains the login shell).
+if [[ -r /usr/share/omarchy/default/bash/env-bootstrap ]]; then
+    source /usr/share/omarchy/default/bash/env-bootstrap
+fi
+
+if [[ -o interactive ]]; then
+    if (( $+commands[mise] )); then
+        _elkashyel_mise_init="$(mise activate zsh)" &&
+            eval "$_elkashyel_mise_init"
+        unset _elkashyel_mise_init
+    fi
+
+    autoload -Uz compinit
+    compinit -D
+
+    source "$HOME/.config/elkashyel/zsh/interactive.zsh"
+
+    if (( $+commands[starship] )); then
+        _elkashyel_starship_init="$(starship init zsh)" &&
+            eval "$_elkashyel_starship_init"
+        unset _elkashyel_starship_init
+    fi
+fi
+'''
+
+
+def clean_foot_config(overlay):
+    if overlay.count(b'[main]\n') != 1 or re.search(rb'(?m)^\s*shell\s*=', overlay):
+        raise ValueError('Unexpected staged Foot shell settings')
+    return overlay.replace(b'[main]\n', b'[main]\nshell=/usr/bin/zsh\n', 1)
+
+
 def activate_component(args, owned, before_state, state, apply):
     component = args.component
     if component == "screensaver":
@@ -663,8 +697,14 @@ def activate_component(args, owned, before_state, state, apply):
         if component == 'hyprland':
             overlay = read(entry_path(required[0]))
             data = clean_hyprland(contents(before), overlay) if args.clean else migrate_hyprland(contents(before), overlay)
+        elif component == 'foot' and args.clean:
+            data = clean_foot_config(read(entry_path(required[0])))
         elif component != 'zsh':
             data = read(entry_path(required[0]))
+        elif args.clean:
+            if before is not None:
+                raise ValueError('Existing unmanaged .zshrc; use the reviewed migration or inspect manually')
+            data = CLEAN_ZSHRC
         else:
             old = contents(before) or b''
             # Replace only the known legacy source line; keep all other settings.
@@ -709,11 +749,11 @@ def main():
     parser.add_argument('--profile', choices=['foundation','desktop','developer','ai','full'])
     parser.add_argument('--backup-id', help='exact backup filename stem for restore')
 
-    parser.add_argument('--clean', action='store_true', help='explicit native activation for Hyprland, shell or Neovim')
+    parser.add_argument('--clean', action='store_true', help='explicit native activation for Zsh, Foot, Hyprland, shell or Neovim')
     parser.add_argument('--component', choices=['fastfetch', 'zsh', 'foot', 'tmux', 'nvim', 'hyprland', 'shell', 'screensaver'])
     args = parser.parse_args()
-    if args.clean and (args.command != 'activate' or args.component not in {'hyprland', 'shell', 'nvim'}):
-        parser.error('--clean is only valid for activate --component hyprland, shell or nvim')
+    if args.clean and (args.command != 'activate' or args.component not in {'zsh', 'foot', 'hyprland', 'shell', 'nvim'}):
+        parser.error('--clean is only valid for activate --component zsh, foot, hyprland, shell or nvim')
     targeted_zsh = args.command == 'update' and args.component == 'zsh'
     if not targeted_zsh and (args.command in {'activate','deactivate'}) != bool(args.component):
         parser.error('activate/deactivate require --component; only update --component zsh also accepts it')

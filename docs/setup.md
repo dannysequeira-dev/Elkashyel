@@ -31,14 +31,14 @@ These commands assume the necessary existing packages, native Claude Code, Node,
 | `--profile foundation/desktop/developer/ai/full` | Stage the chosen configuration profile; default full |
 | `--activate core` | Fastfetch, Zsh, Foot, tmux |
 | `--activate COMPONENT` | Repeatable selection of fastfetch, zsh, foot, tmux, nvim, hyprland, shell or screensaver |
-| `--clean` | Select native activation for Hyprland, shell and Neovim rather than legacy migration |
+| `--clean` | Select native activation for Zsh, Foot, Hyprland, shell and Neovim rather than legacy migration |
 | `--development-tools` | Separate exact fnm 1.39.0 bootstrap followed by Node 24.23.0, pnpm 12.25.1 and .NET SDK 10.0.404 provisioning |
 | `--plugins` | Existing pinned FZF Git and fzf-tab checkout helper |
 | `--atuin`, `--direnv` | Explicit user-owned shell markers; requires requested Zsh activation and existing binary |
 | `--ignideck` | Existing pinned native-only Ignideck checkout, install and shell marker; requires requested Zsh activation |
 | `--dry-run`, `--apply` | Mutually exclusive; no option means plan only |
 
-Selections are deterministic and deduplicated. Activations must be compatible with the staged profile. Neovim requires both developer and AI overlays (full profile) and the existing supported LazyVim configuration/extras. The default Hyprland and shell path remains the exact legacy prototype migration. In v14, `--clean` explicitly selects reviewed native Hyprland, shell and LazyVim activation; see [clean installation validation](clean-install.md). Screensaver requires the supported login profile and is opt-in. Example for the existing reference VM with these components already active:
+Selections are deterministic and deduplicated. Activations must be compatible with the staged profile. Neovim requires both developer and AI overlays (full profile) and the existing supported LazyVim configuration/extras. The default Hyprland and shell path remains the exact legacy prototype migration. In v14, `--clean` explicitly selects reviewed native Zsh, Foot, Hyprland, shell and LazyVim activation; see [clean installation validation](clean-install.md). Screensaver requires the supported login profile and is opt-in. Example for the existing reference VM with these components already active:
 
 ```bash
 ./install.sh --dry-run --activate core --activate nvim --activate hyprland --activate shell --activate screensaver

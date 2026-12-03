@@ -21,10 +21,16 @@ Review all plans and preserve a VM snapshot. Apply the selected desktop componen
 
 ## Remaining v14 gates
 
-- Native Zsh startup and Foot/tmux integration: preserve Bash login, Omarchy PATH/Mise/Starship initialization and native wrappers; inspect installed configuration before choosing a startup mechanism.
+- Native Zsh startup and Foot/tmux integration: implemented explicit clean Zsh and Foot activation; validate live on the installed guest.
 - Review package candidates against the local Pacman database. No partial upgrades, no automatic privileged installs, no Docker socket permission changes. Use supported Omarchy provisioning and snapshot recovery.
 - Provision explicit pinned development tools, productivity hooks, shell/tmux plugins, native Ignideck and runtime defaults without replacing upstream-managed providers.
 - Select the native theme, test Hyprland config errors, Quickshell launcher/apps/dashboard/workspaces, native lock and idle behavior, editor runtime and terminal behavior. Record exact versions and logs.
 - Repeat installation, reboot and verify, test deactivation/rollback on a disposable snapshot; verify the original reference VM remains compatible.
 
 Do not merge the candidate until the previous v13 PR is merged, CI passes for the final branch, and the clean guest acceptance is reviewed.
+
+## Second increment: native terminal bootstrap
+
+The clean guest's Bash environment bootstrap is a standalone shell environment script. Explicit clean Zsh activation creates a journaled `.zshrc` only when absent, sources the packaged Omarchy environment bootstrap (not Bash's interactive rc), initializes existing Mise, completion and the staged overlay before Starship. Explicit clean Foot activation selects `/usr/bin/zsh` through Foot's main `shell` option; tmux already specifies Zsh. Bash login, `.bashrc`, `.bash_profile`, PAM and system shell remain unchanged. Install and verify Zsh and native dependencies first. Other terminal emulators and login defaults are not changed. An existing unmanaged `.zshrc` is refused. Native environment/runtime behavior still needs live guest validation.
+
+First-increment VM evidence: 134 tests collected, 131 passed, 3 skipped, no failures (28.622s); Zsh was absent. Configuration staging completed, all three clean desktop/editor plans passed. The menu extension contained only comments. `pacman -Qu` reported no updates against the local database, not a fresh mirror check. The reviewed package print plan listed only the requested Zsh, Atuin, direnv and Docker packages plus libpathrs, runc and containerd. Do not refresh the database without a complete supported system upgrade; if existing package downloads fail, stop and review the supported Omarchy update path. The coordinator still does not install system packages or enable privileged Docker access.

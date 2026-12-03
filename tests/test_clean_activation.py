@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import unittest
 
@@ -66,7 +67,7 @@ class CleanActivationTests(unittest.TestCase):
 
     def test_clean_flag_restricted(self):
         self.cli("install", "--clean", success=False)
-        self.cli("activate", "--component", "zsh", "--clean", success=False)
+        self.cli("activate", "--component", "fastfetch", "--clean", success=False)
         self.cli("deactivate", "--component", "shell", "--clean", success=False)
 
     def test_native_hypr_append_repeat_restore(self):
@@ -189,6 +190,55 @@ class CleanActivationTests(unittest.TestCase):
         self.nvim()
         self.put(".config/nvim/lua/plugins/zz-midnight-azure.lua", "-- legacy")
         self.activate("nvim", "--apply", success=False)
+
+    def test_clean_zsh_preserves_bash_and_reverses(self):
+        bashrc = self.put(".bashrc", "# native Bash startup\n")
+        profile = self.put(".bash_profile", '[[ -f ~/.bashrc ]] && . ~/.bashrc\n')
+        before = (bashrc.read_bytes(), profile.read_bytes())
+        zshrc = self.home / ".zshrc"
+        self.activate("zsh", "--dry-run")
+        self.assertFalse(zshrc.exists())
+        self.activate("zsh", "--apply")
+        data = zshrc.read_bytes()
+        self.assertIn(b"/usr/share/omarchy/default/bash/env-bootstrap", data)
+        self.assertNotIn(b"source \"$HOME/.bashrc\"", data)
+        self.assertIn(b"mise activate zsh", data)
+        self.assertIn(b"starship init zsh", data)
+        self.assertLess(data.index(b"interactive.zsh"), data.index(b"starship init zsh"))
+        self.assertEqual((bashrc.read_bytes(), profile.read_bytes()), before)
+        self.assertIn("Already active", self.activate("zsh", "--apply"))
+        self.cli("deactivate", "--component", "zsh", "--apply")
+        self.assertFalse(zshrc.exists())
+        self.assertEqual((bashrc.read_bytes(), profile.read_bytes()), before)
+
+    def test_clean_zsh_refuses_unmanaged_rc(self):
+        p = self.put(".zshrc", "# user configuration\n")
+        self.activate("zsh", "--apply", success=False)
+        self.assertEqual(p.read_bytes(), b"# user configuration\n")
+
+    @unittest.skipUnless(shutil.which("zsh"), "Zsh not installed")
+    def test_generated_clean_zsh_syntax(self):
+        self.activate("zsh", "--apply")
+        r = subprocess.run(["zsh", "-n", str(self.home / ".zshrc")],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_clean_foot_selects_zsh_without_changing_login(self):
+        p = self.put(".config/foot/foot.ini", "[main]\nfont=monospace\n")
+        before = p.read_bytes()
+        self.activate("foot", "--dry-run")
+        self.assertEqual(p.read_bytes(), before)
+        self.activate("foot", "--apply")
+        self.assertIn(b"[main]\nshell=/usr/bin/zsh\n", p.read_bytes())
+        self.cli("deactivate", "--component", "foot", "--apply")
+        self.assertEqual(p.read_bytes(), before)
+
+    def test_clean_core_requires_zsh_selection_for_foot(self):
+        self.cli("--clean", "--activate", "foot", "--dry-run", setup=True, success=False)
+        self.cli("--clean", "--activate", "core", "--dry-run", setup=True)
+        self.cli("--clean", "--activate", "core", "--apply", setup=True)
+        self.assertIn(b"shell=/usr/bin/zsh", (self.home / ".config/foot/foot.ini").read_bytes())
+        self.assertIn("Setup completed", self.cli("--clean", "--activate", "core", "--apply", setup=True))
 
     def test_unified_clean_plan_and_apply(self):
         self.hypr()
