@@ -25,6 +25,10 @@ Keep user settings separate from distributed defaults. Resolve paths at install 
 
 A separate helper provisions the pinned Ignideck checkout and delegates its native installation, excluding OmniRoute. Ignideck generates shell functions with no rc targets; Elkashyel loads them only through an explicit marker in its managed Zsh overlay. This preserves the .zshrc activation snapshot. Independent ownership and recovery are documented in [Ignideck integration](ignideck.md). Existing installations are not automatically adopted.
 
+## Unified setup coordinator
+
+Foundation v13 adds a root shell entry point and a Python coordinator around existing helpers. It defaults to a local plan, requires explicit apply and component activation, and never bypasses the underlying installer ownership or active-component guards. The coordinator skips current staging, defers activation checks until needed sources have been staged, and stops subsequent steps on failure. Independent configuration transactions and external tool journals remain independent; no cross-installer rollback is implied. See [unified setup](setup.md).
+
 ## Validation gates
 
 - Static syntax, manifest and path checks; secret and provenance review.

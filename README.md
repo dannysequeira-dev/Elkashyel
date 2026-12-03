@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-99%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-122%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v12 preview.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v13 preview.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -53,6 +53,16 @@ Profiles stage files; they do not install system dependencies or automatically a
 | `ai` | 2 | Claude Code overlays |
 | `full` | 31 | All staged resources |
 
+## Unified setup (reference VM accepted)
+
+```bash
+git clone https://github.com/dannysequeira-dev/Elkashyel.git
+cd Elkashyel
+./install.sh
+```
+
+The default is a read-only plan for the full configuration profile. To stage and explicitly activate the core terminal components, use `./install.sh --apply --activate core` after reviewing the plan. Optional pinned development tools, plugins, Atuin, direnv and native Ignideck are separately selected in the same command. See [unified setup](docs/setup.md) for exact scope, recovery and reference VM acceptance. System packages, global runtime defaults, desktop migration on clean machines and privileged steps are not automatically handled.
+
 ## Developer preview
 
 Requires Python 3 on an existing Linux/Omarchy environment. Run as a regular user, never with sudo.
@@ -64,7 +74,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 99 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 122 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -132,7 +142,8 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Experimental exact-version system lockscreen helper — prototype VM acceptance
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
-- [ ] One-command setup on a clean Omarchy installation
+- [x] Unified setup coordinator — v13 existing reference VM acceptance
+- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation
 - [ ] Compatibility matrix, screenshots and release documentation
 - [x] License and community guidelines for original Elkashyel work
 - [ ] Complete upstream and asset provenance review
@@ -141,6 +152,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 ## Documentation and attribution
 
 - [Architecture](docs/architecture.md)
+- [Unified setup](docs/setup.md)
 - [Graphical screensaver and lock display experiment](docs/screensaver.md)
 - [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Dependency management and AI tools](docs/dependencies.md)
