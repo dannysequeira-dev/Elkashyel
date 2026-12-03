@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Optional, native-first Ignideck integration for an existing Elkashyel workstation."""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+PIN = json.loads((ROOT / "manifests/ignideck.json").read_text())
+MARKER = PIN["commit"] + "\n"
+NATIVE_ARGS = ("install", "--skip", "omniroute,user-skills", "--shells=")
+COMMANDS = ("git", "node", "claude", "uv")
+
+
+def safe(home, path):
+    """Require a normal path below home, without symlinked ancestors."""
+    if not path.is_absolute():
+        path = home / path
+    rel = path.relative_to(home)
+    if not rel.parts or ".." in rel.parts:
+        raise ValueError("Integration paths must stay below HOME")
+    current = home
+    for part in rel.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("Symlink refused: " + str(current))
+        if current != path and current.exists() and not current.is_dir():
+            raise ValueError("Non-directory ancestor: " + str(current))
+    return path
+
+
+def paths(home, checkout=None):
+    if home.is_symlink() or not home.is_dir():
+        raise ValueError("A normal home directory is required")
+    return {
+        "checkout": safe(home, checkout or home / ".local/share/elkashyel/integrations/ignideck"),
+        "data": safe(home, home / ".local/share/ignideck"),
+        "legacy": safe(home, home / ".local/share/claude-workstation"),
+        "state": safe(home, home / ".local/state/elkashyel/ignideck-integration"),
+        "marker": safe(home, home / ".config/elkashyel/enable-ignideck"),
+    }
+
+
+def standard_environment(home):
+    # The shell overlay deliberately supports the normal Omarchy layout only.
+    for name in ("IGNIDECK_HOME", "WORKSTATION_HOME", "IGNIDECK_TEST_HOME",
+                 "WORKSTATION_TEST_HOME", "IGNIDECK_CLAUDE_BIN", "WORKSTATION_CLAUDE_BIN"):
+        if os.environ.get(name):
+            raise ValueError("Unset " + name + "; custom Ignideck installations require manual review")
+    for name, expected in (("XDG_DATA_HOME", home / ".local/share"),
+                           ("ZDOTDIR", home), ("CLAUDE_CONFIG_DIR", home / ".claude")):
+        if os.environ.get(name) and Path(os.environ[name]) != expected:
+            raise ValueError("Nonstandard " + name + "; manual review required")
+
+
+def git(*args):
+    # Do not allow inherited repository/index overrides or optional index writes.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *map(str, args)],
+        env=env, check=True, stdout=subprocess.PIPE, text=True,
+    ).stdout.strip()
+
+
+def checkout_status(target):
+    if target.is_symlink():
+        raise ValueError("Checkout symlink refused")
+    if not target.exists():
+        return "missing"
+    if not target.is_dir() or (target / ".git").is_symlink() or not (target / ".git").is_dir():
+        raise ValueError("Unmanaged checkout path; refusing to adopt")
+    def query(*args):
+        return git("-C", target, *args)
+    if query("remote", "get-url", "origin") != PIN["repository"]:
+        raise ValueError("Ignideck remote differs")
+    if query("rev-parse", "HEAD") != PIN["commit"]:
+        raise ValueError("Ignideck commit differs; no automatic upgrade or downgrade")
+    if query("rev-parse", "refs/tags/" + PIN["release"] + "^{commit}") != PIN["commit"]:
+        raise ValueError("Ignideck release tag does not resolve to the pinned commit")
+    if query("status", "--porcelain", "--untracked-files=all", "--ignored"):
+        raise ValueError("Ignideck checkout is modified (including ignored files)")
+    if any(line[:1].islower() or line.startswith("S ") for line in query("ls-files", "-v").splitlines()):
+        raise ValueError("Ignideck checkout contains hidden index changes")
+    cli = target / "bin/ignideck.mjs"
+    if cli.is_symlink() or (target / "bin").is_symlink() or not cli.is_file():
+        raise ValueError("Ignideck CLI is missing or unsafe")
+    return "verified"
+
+
+def provision(target):
+    if checkout_status(target) == "verified":
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".ignideck-stage-", dir=target.parent) as tmp:
+        stage = Path(tmp) / "checkout"
+        git("clone", "--no-checkout", "--no-recurse-submodules", "--", PIN["repository"], stage)
+        git("-C", stage, "checkout", "--detach", PIN["commit"])
+        if checkout_status(stage) != "verified":
+            raise ValueError("Staged checkout verification failed")
+        if target.exists() or target.is_symlink():
+            raise ValueError("Checkout appeared during provisioning")
+        stage.rename(target)
+
+
+def receipt_path(p):
+    return p["state"] / "owner.json"
+
+
+def expected_receipt(p):
+    return {"schema": 1, "checkout": str(p["checkout"]), "commit": PIN["commit"]}
+
+
+def ownership(p):
+    """Do not adopt a previously configured or legacy Ignideck installation."""
+    receipt = receipt_path(p)
+    if p["legacy"].exists():
+        raise ValueError("Legacy Ignideck data exists; review upstream migration manually")
+    if receipt.is_symlink() or (receipt.exists() and not receipt.is_file()):
+        raise ValueError("Unsafe integration receipt")
+    if receipt.exists():
+        if json.loads(receipt.read_text()) != expected_receipt(p):
+            raise ValueError("Integration receipt differs; manual review required")
+        return "recorded"
+    if p["data"].exists():
+        raise ValueError("Existing Ignideck data is not owned by this integration")
+    if p["marker"].exists():
+        raise ValueError("Existing shell marker is not owned by this integration")
+    return "new"
+
+
+@contextmanager
+def integration_lock(p):
+    p["state"].mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock = p["state"] / "integration.lock"
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Unsafe integration lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another integration operation is running") from error
+        yield
+    finally:
+        os.close(fd)
+
+
+def native_command(p, apply=False, resume=False):
+    args = ["node", str(p["checkout"] / "bin/ignideck.mjs"), *NATIVE_ARGS]
+    if not apply:
+        args.extend(("--dry-run", "--offline"))
+    if resume:
+        args.append("--resume")
+    return args
+
+
+def native(p, apply=False, resume=False):
+    if checkout_status(p["checkout"]) != "verified":
+        raise ValueError("Provision the pinned checkout first")
+    owner = ownership(p)
+    if resume and owner != "recorded":
+        raise ValueError("Resume requires an existing integration receipt")
+    if not all(shutil.which(command) for command in ("node", "claude")):
+        raise ValueError("Review Node and native Claude Code prerequisites first")
+    if not apply:
+        print("Upstream preview; may query existing tool versions.")
+    else:
+        if owner == "new":
+            with receipt_path(p).open("x", encoding="utf-8") as f:
+                json.dump(expected_receipt(p), f)
+                f.write("\n")
+        print("Delegating native installation to Ignideck; no routing or shell rc changes requested.")
+    subprocess.run(native_command(p, apply, resume), cwd=p["checkout"], check=True)
+
+
+def shell_ready(p):
+    if ownership(p) != "recorded" or checkout_status(p["checkout"]) != "verified":
+        raise ValueError("Complete the managed native installation first")
+    home = p["data"].parents[2]
+    generated = safe(home, p["data"] / "shell/ignideck.sh")
+    state = safe(home, p["data"] / "state/install-state.json")
+    if not generated.is_file() or not state.is_file():
+        raise ValueError("Ignideck generated shell functions or state are missing")
+    run = json.loads(state.read_text()).get("run") or {}
+    if run.get("status") != "completed" or "omniroute" in run.get("components", []):
+        raise ValueError("A completed native-only Ignideck run is required")
+    # No source execution here. Require the documented generated file header and
+    # the pinned checkout's absolute CLI path before opt-in.
+    # Ignideck quotes single quotes in paths, so reject such paths at selection.
+    text = generated.read_text()
+    if not text.startswith("# Generated by Ignideck (bash and zsh).") or (
+            "IGNIDECK_CLI='" + str(p["checkout"] / "bin/ignideck.mjs") + "'" not in text.splitlines()):
+        raise ValueError("Generated shell functions target another checkout or have changed")
+
+
+def shell_marker(p, enable, apply=False):
+    marker = p["marker"]
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise ValueError("Unsafe shell marker")
+    if marker.exists() and marker.read_text() != MARKER:
+        raise ValueError("Unrecognized shell marker; refusing to overwrite or remove")
+    if enable:
+        shell_ready(p)
+    if not apply:
+        print("Plan only: " + ("enable" if enable else "disable") + " Elkashyel's optional shell hook")
+        return
+    if enable and not marker.exists():
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        with marker.open("x", encoding="utf-8") as f:
+            f.write(MARKER)
+    elif not enable and marker.exists():
+        marker.unlink()
+    print("Shell hook " + ("enabled" if enable else "disabled") + "; open a new Zsh session")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("doctor", "checkout", "native", "enable-shell", "disable-shell"))
+    parser.add_argument("--checkout", type=Path, help="stable checkout directory below HOME")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run as a normal user; never sudo this helper")
+    if args.apply and args.command == "doctor":
+        parser.error("doctor is read-only")
+    if args.resume and (args.command != "native" or not args.apply):
+        parser.error("--resume requires native --apply")
+    home = Path.home()
+    standard_environment(home)
+    p = paths(home, args.checkout)
+    if any(c in str(p["checkout"]) for c in ("'", "\r", "\n")):
+        raise ValueError("Unsupported checkout path quoting")
+    # Do not let the configurable checkout contain or overlap data/receipt/marker.
+    for key in ("data", "legacy", "state", "marker"):
+        other = p[key]
+        if p["checkout"] == other or p["checkout"] in other.parents or other in p["checkout"].parents:
+            raise ValueError("Checkout overlaps an integration or user data path")
+    if not shutil.which("git"):
+        raise ValueError("Git is required")
+    if args.command in ("doctor", "checkout"):
+        print("IGNIDECK", PIN["release"], PIN["commit"])
+        print("CHECKOUT", checkout_status(p["checkout"]), p["checkout"])
+        for name in COMMANDS:
+            print("COMMAND", name, "on-path" if shutil.which(name) else "not-on-path")
+        print("OWNERSHIP", ownership(p))
+        print("SHELL", "marker-present" if p["marker"].exists() else "disabled")
+        if not args.apply:
+            print("Plan only; no downloads, startup hooks or tool version commands executed.")
+            return
+    if not args.apply:
+        if args.command == "native":
+            native(p)
+        else:
+            shell_marker(p, args.command == "enable-shell")
+        return
+    with integration_lock(p):
+        if args.command == "checkout":
+            ownership(p)
+            provision(p["checkout"])
+            print("CHECKOUT", checkout_status(p["checkout"]))
+        elif args.command == "native":
+            native(p, True, args.resume)
+        else:
+            shell_marker(p, args.command == "enable-shell", True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))

@@ -14,7 +14,7 @@ These are dependency profiles, not the existing five configuration staging profi
 | ai | Developer prerequisites, Claude Code and OpenAI Codex CLI |
 | productivity | Terminal, Git, infrastructure and engineering utilities; see [productivity](productivity.md) |
 | full | Base, desktop, developer, containers, both coding agents and productivity |
-| ignideck | Optional integration inventory; excluded from full by design |
+| ignideck | Optional integration inventory; separate pinned checkout helper; excluded from full by design |
 
 ## Inventory and planning
 
@@ -86,7 +86,7 @@ See [The Fuck](https://github.com/nvbn/thefuck) and [pay-respects](https://githu
 
 - [Claude Code native installation](https://code.claude.com/docs/en/setup): operator-reviewed manual installation using the official vendor instructions if absent; preserve the existing provider, with no automatic execution of remote installer scripts or authentication.
 - [OpenAI Codex CLI](https://github.com/openai/codex): preserve the existing Omarchy provider. An explicit optional pin uses `aqua:openai/codex`, the native release backend listed in the Mise registry; it requires a compatible Mise version and needs end-to-end testing. No agent pin is included in the development manifest. Authentication, sandbox and approval settings remain under the user's control.
-- [Ignideck](https://github.com/dannysequeira-dev/ignideck): separately selected inventory; integration is the next phase, not automatically installed.
+- [Ignideck](https://github.com/dannysequeira-dev/ignideck): separately selected inventory and optional native-first integration candidate; see [Ignideck integration](ignideck.md). Not automatically installed.
 
 No API keys, login tokens, model routing settings or agent permission policies are read, generated or modified by this helper. Codex and Claude Code are independent tools; no subscription or API access is provisioned.
 
