@@ -1,4 +1,4 @@
-# Unified setup — Foundation v13 candidate
+# Unified setup — Foundation v13 preview
 
 Elkashyel is an overlay for an existing, working Omarchy installation, not a distribution installer. The root `install.sh` is a small entry point to `bin/elkashyel-setup`, an unprivileged coordinator of the already-reviewed helpers. Its default is a local plan, not an installation.
 
@@ -64,3 +64,13 @@ If a step fails, subsequent steps stop and the coordinator prints the successful
 - Exercise one-command selection of optional helpers with a recoverable reference VM; check versions, shell hooks, original keybindings, native tool paths, clean doctor and persistence after reboot. Do not authenticate or route requests just to test installation.
 - Confirm conflict refusal and failure recovery using isolated fixtures; never corrupt the active VM to manufacture a failure.
 - Foundation v14 must validate the real clean Omarchy path, including non-legacy desktop activation, manual prerequisites and runtime activation. Foundation v13 alone is not a claim of one-command reconstruction of an arbitrary clean machine or release readiness.
+
+## Reference VM evidence — December 2, 2026 (Costa Rica)
+
+- 122/122 local tests passed in 28.828 seconds; [implementation CI run 47026655891](https://github.com/dannysequeira-dev/Elkashyel/actions/runs/47026655891) passed for `299d7a3b29ac6a9fe81a4526fee4d9fa9e908df8`.
+- Default and full-scope dry runs completed. The full plan detected zero staging changes, all eight active components, pinned FZF checkouts, existing Atuin/direnv markers and the verified native Ignideck checkout. Pacman inventory identified alternative providers for gh, Mise and uv rather than requesting their replacement.
+- The full-scope apply completed in the existing reference VM: staging skipped; pinned fnm and development tools reused (Node already installed); both FZF checkouts verified; native Ignideck plan reported all selected steps current and apply recorded a completed run `20261203T032236-a068a3`; all eight component activations reported already active. Final verification reported zero changes.
+- Before/after configuration transaction histories were identical (`diff -u` produced no output). The `.zshrc` SHA-256 matched before and after; the four existing FZF/Atuin/double-Escape keybindings remained intact. Working tree was clean and the independent full doctor reported zero changes. Node 24.23.0, pnpm 12.25.1 and .NET 10.0.404 remained active. Ignideck status was completed, OmniRoute stopped, and no Claude Auto inference runs recorded.
+- Scoped native validation detected Docker 29.10.1 and Compose 5.8.1; Claude Code 2.1.335 was accepted above its minimum despite the upstream lock drift. This does not independently establish every Docker socket permission or how access was configured. No privilege changes were performed by the coordinator.
+
+Acceptance is limited to repeat orchestration on the existing reference VM and the automated disposable-home fixtures. The full-scope command did not provision a clean desktop from scratch. A separate second full apply and post-v13 reboot were not recorded; the supplied before/after state supports the existing-VM repeat/reuse contract, not a complete external byte-for-byte idempotency claim. Real clean-machine provisioning and activation, reboot acceptance, external recovery, real AI inference/authentication and routed isolation remain outside this evidence. No general release or complete clean-install claim is made.

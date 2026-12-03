@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v13 candidate.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v13 preview.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -53,7 +53,7 @@ Profiles stage files; they do not install system dependencies or automatically a
 | `ai` | 2 | Claude Code overlays |
 | `full` | 31 | All staged resources |
 
-## Unified setup (candidate)
+## Unified setup (reference VM accepted)
 
 ```bash
 git clone https://github.com/dannysequeira-dev/Elkashyel.git
@@ -142,7 +142,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Experimental exact-version system lockscreen helper — prototype VM acceptance
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
-- [ ] Unified setup coordinator — v13 candidate, reference VM acceptance pending
+- [x] Unified setup coordinator — v13 existing reference VM acceptance
 - [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation
 - [ ] Compatibility matrix, screenshots and release documentation
 - [x] License and community guidelines for original Elkashyel work
