@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Foundation v13: coordinate existing installers without bypassing their ownership checks."""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+COMPONENTS = ("fastfetch", "zsh", "foot", "tmux", "nvim", "hyprland", "shell", "screensaver")
+CORE = ("fastfetch", "zsh", "foot", "tmux")
+REQUIRES = {
+    "fastfetch": {"assets", "presentation"},
+    "zsh": {"terminal"},
+    "foot": {"developer-overlays"},
+    "tmux": {"developer-overlays"},
+    "nvim": {"developer-overlays", "ai-overlays"},
+    "hyprland": {"desktop-overlays"},
+    "shell": {"desktop-overlays"},
+    "screensaver": {"assets", "presentation"},
+}
+HOOKS = ("atuin", "direnv")
+FNM = "1.39.0"
+PINS = ROOT / "manifests/development-pins.json"
+
+
+class StepFailure(RuntimeError):
+    pass
+
+
+def parse(argv=None):
+    manifest = json.loads((ROOT / "manifest.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=tuple(manifest["profiles"]), default="full",
+                        help="configuration profile (default: full)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="perform the selected steps")
+    mode.add_argument("--dry-run", action="store_true", help="local plan only (default)")
+    parser.add_argument("--activate", choices=("core", *COMPONENTS), action="append", default=[],
+                        help="explicit activation; repeat to select multiple components")
+    parser.add_argument("--development-tools", action="store_true",
+                        help="install pinned fnm, Node, pnpm and .NET; do not select global defaults")
+    parser.add_argument("--plugins", action="store_true", help="provision pinned FZF shell plugins")
+    parser.add_argument("--atuin", action="store_true", help="opt into the local Atuin shell hook")
+    parser.add_argument("--direnv", action="store_true", help="opt into the direnv shell hook")
+    parser.add_argument("--ignideck", action="store_true", help="provision native-only Ignideck and enable its Zsh hook")
+    args = parser.parse_args(argv)
+    chosen = set(args.activate)
+    if "core" in chosen:
+        chosen.update(CORE)
+    args.components = tuple(c for c in COMPONENTS if c in chosen)
+    modules = set(manifest["profiles"][args.profile])
+    for name in args.components:
+        if not REQUIRES[name] <= modules:
+            parser.error("Activation " + name + " requires additional modules; choose a compatible profile")
+    if (args.ignideck or args.atuin or args.direnv) and "zsh" not in args.components:
+        parser.error("--ignideck, --atuin and --direnv require explicit --activate zsh (or core)")
+    return args
+
+
+def safe(home, relative):
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        raise ValueError("Unsafe local path: " + str(relative))
+    current = home
+    for part in rel.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("Symlink refused: " + str(current))
+        if current != home / rel and current.exists() and not current.is_dir():
+            raise ValueError("Non-directory ancestor: " + str(current))
+    return current
+
+
+def read_json(home, relative):
+    path = safe(home, relative)
+    if not path.exists():
+        return {}
+    if not path.is_file():
+        raise ValueError("Not a regular file: " + str(path))
+    value = json.loads(path.read_text())
+    if not isinstance(value, dict):
+        raise ValueError("Expected an object in " + str(path))
+    return value
+
+
+def environment(home):
+    if not sys.platform.startswith("linux"):
+        raise ValueError("Elkashyel setup requires Linux and an existing working Omarchy environment")
+    if os.geteuid() == 0:
+        raise ValueError("Run as a normal user, never sudo")
+    for name, expected in (("XDG_CONFIG_HOME", home / ".config"), ("ZDOTDIR", home)):
+        if os.environ.get(name) and Path(os.environ[name]) != expected:
+            raise ValueError("Nonstandard " + name + "; review paths manually")
+
+
+@contextmanager
+def lock(home):
+    """Serialize setup invocations; individual helpers still own their own locks."""
+    path = safe(home, ".local/state/elkashyel/setup.lock")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Unsafe setup lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another Elkashyel setup is running") from error
+        yield
+    finally:
+        os.close(fd)
+
+
+def helper(name, *args):
+    return [sys.executable, str(ROOT / "bin" / name), *map(str, args)]
+
+
+def run(label, command, *, capture=False, cwd=ROOT):
+    print("\n==> " + label, flush=True)
+    print("    " + shlex.join(command), flush=True)
+    result = subprocess.run(command, cwd=cwd, text=True,
+                            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+                            stdout=subprocess.PIPE if capture else None)
+    if capture and result.stdout:
+        print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
+    if result.returncode:
+        raise StepFailure(label + " failed (exit " + str(result.returncode) + ")")
+    return result.stdout if capture else ""
+
+
+def stage_plan(profile):
+    output = run("Configuration staging plan",
+                 helper("elkashyel", "install", "--profile", profile, "--dry-run"), capture=True)
+    counts = re.findall(r"^([0-9]+) change\(s\); plan only$", output, re.MULTILINE)
+    if len(counts) != 1:
+        raise ValueError("Unexpected configuration plan output; refusing to apply")
+    return int(counts[0])
+
+
+def active_components(home):
+    state = read_json(home, ".local/state/elkashyel/activation.json")
+    if set(state) - set(COMPONENTS):
+        raise ValueError("Unrecognized activation state")
+    return state
+
+
+def activation_plans(components, *, verify=False):
+    for name in components:
+        output = run("Verify active " + name if verify else "Activation plan: " + name,
+                     helper("elkashyel", "activate", "--component", name, "--dry-run"), capture=True)
+        if verify and "Already active; 0 change(s)" not in output.splitlines():
+            raise ValueError("Activation did not reach the expected state: " + name)
+
+
+def development_commands():
+    # Keep the exact fnm bootstrap separate from Node installation.
+    # Mise exec exposes fnm for the second helper without editing global defaults.
+    bootstrap = helper("elkashyel-deps", "install", "--profile", "developer", "--pin", "fnm=" + FNM)
+    tools = helper("elkashyel-deps", "install", "--profile", "developer", "--pins-file", PINS)
+    return bootstrap, tools
+
+
+def hook_path(home, name):
+    if name not in HOOKS:
+        raise ValueError("Unknown hook")
+    path = safe(home, ".config/elkashyel/enable-" + name)
+    if path.exists() and not path.is_file():
+        raise ValueError("Unsafe hook marker: " + str(path))
+    return path
+
+
+def check_hook(home, name):
+    if not shutil.which(name):
+        raise ValueError("Missing " + name + "; review the dependency inventory first")
+    marker = hook_path(home, name)
+    print("HOOK", name, "already enabled" if marker.exists() else "create opt-in marker")
+    print("REVIEW", name, "environment overrides still take precedence; no login, sync or .envrc authorization")
+
+
+def enable_hook(home, name):
+    marker = hook_path(home, name)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    if not marker.exists():
+        # Never truncate or delete an existing user-owned marker.
+        fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        os.close(fd)
+    print("HOOK", name, "marker present")
+
+
+def check_ignideck(home):
+    run("Ignideck checkout plan", helper("elkashyel-ignideck", "checkout", "--dry-run"))
+    for name in ("node", "claude"):
+        if not shutil.which(name):
+            raise ValueError("Ignideck requires existing " + name + " on PATH; provision/activate it first")
+    state = read_json(home, ".local/share/ignideck/state/install-state.json")
+    last = state.get("run") or {}
+    if not isinstance(last, dict):
+        raise ValueError("Unrecognized Ignideck run state")
+    if "omniroute" in (state.get("components") or {}) or "omniroute" in (last.get("components") or []):
+        raise ValueError("Previously routed Ignideck state; review upstream configuration manually")
+    if last.get("status") in {"running", "failed"}:
+        raise ValueError("Unfinished Ignideck run; review upstream recovery and native --apply --resume before retrying")
+    marker = safe(home, ".config/elkashyel/enable-ignideck")
+    expected = json.loads((ROOT / "manifests/ignideck.json").read_text())["commit"] + "\n"
+    if marker.exists() and (not marker.is_file() or marker.read_text() != expected):
+        raise ValueError("Unrecognized Ignideck shell marker; manual review required")
+    print("DEFER Ignideck native preview until explicit apply; upstream version probes may invoke existing wrappers.")
+
+
+def preflight(args, home):
+    print("Elkashyel unified setup — " + ("APPLY (preflight)" if args.apply else "PLAN ONLY"), flush=True)
+    print("Profile:", args.profile, "| Activation:", ", ".join(args.components) or "none", flush=True)
+    count = stage_plan(args.profile)
+    active = active_components(home)
+    if count and active:
+        raise ValueError("Staging changes with active components are not supported by the configuration installer; "
+                         "review targeted Zsh update or explicit deactivation before retrying")
+    if count and args.components:
+        print("DEFER activation checks until sources are staged; no activation will occur before all selected plans pass.")
+    else:
+        activation_plans(args.components)
+    inventory = helper("elkashyel-deps", "doctor", "--profile", args.profile)
+    if args.development_tools:
+        inventory.extend(("--profile", "developer"))
+    if args.plugins or args.atuin or args.direnv:
+        inventory.extend(("--profile", "productivity"))
+    if args.ignideck:
+        inventory.extend(("--profile", "ignideck"))
+    run("Local dependency inventory", inventory)
+    if args.development_tools:
+        if not shutil.which("mise"):
+            raise ValueError("Mise must already be available; resolve prerequisites manually")
+        bootstrap, tools = development_commands()
+        run("Pinned fnm plan", bootstrap + ["--dry-run"])
+        run("Pinned development tools plan", tools + ["--dry-run"])
+        print("REVIEW runtime activation/global Mise defaults remain operator-controlled.")
+    if args.plugins:
+        run("Pinned shell plugin plan", helper("elkashyel-plugins", "install"))
+    for name in HOOKS:
+        if getattr(args, name):
+            check_hook(home, name)
+    if args.ignideck:
+        check_ignideck(home)
+    print("MANUAL system packages, Docker privileges, AI login, theme selection, runtime defaults and live reloads.")
+    return count
+
+
+def shell_snapshot(home):
+    path = safe(home, ".zshrc")
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise ValueError("Unsafe .zshrc")
+    return (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+
+
+def apply(args, home):
+    completed = []
+    try:
+        count = preflight(args, home)
+        if count:
+            run("Stage configuration", helper("elkashyel", "install", "--profile", args.profile, "--apply"))
+            completed.append("configuration staging")
+            if stage_plan(args.profile):
+                raise ValueError("Staging still reports changes")
+            # Fresh staging may be committed, but no activation or external
+            # provisioning is allowed until every selected activation plan passes.
+            activation_plans(args.components)
+        else:
+            print("SKIP staging: selected sources are already current.")
+        if args.development_tools:
+            bootstrap, tools = development_commands()
+            run("Provision pinned fnm", bootstrap + ["--apply"])
+            completed.append("fnm provisioning")
+            run("Provision pinned Node, pnpm and .NET",
+                ["mise", "exec", "aqua:Schniz/fnm@" + FNM, "--", *tools, "--apply"], cwd=home)
+            completed.append("development tools")
+        if args.plugins:
+            run("Provision pinned shell plugins", helper("elkashyel-plugins", "install", "--apply"))
+            completed.append("shell plugins")
+        if args.ignideck:
+            run("Provision Ignideck checkout", helper("elkashyel-ignideck", "checkout", "--apply"))
+            completed.append("Ignideck checkout")
+            run("Review native Ignideck plan", helper("elkashyel-ignideck", "native", "--dry-run"))
+            before = shell_snapshot(home)
+            run("Apply native Ignideck", helper("elkashyel-ignideck", "native", "--apply"))
+            completed.append("native Ignideck")
+            if shell_snapshot(home) != before:
+                raise ValueError(".zshrc changed during native installation; stop and review ownership")
+        # Recheck after external tools and before the first activation.
+        activation_plans(args.components)
+        for name in args.components:
+            run("Activate " + name, helper("elkashyel", "activate", "--component", name, "--apply"))
+            completed.append("activation:" + name)
+        for name in HOOKS:
+            if getattr(args, name):
+                check_hook(home, name)
+                enable_hook(home, name)
+                completed.append("hook:" + name)
+        if args.ignideck:
+            run("Ignideck shell opt-in plan", helper("elkashyel-ignideck", "enable-shell", "--dry-run"))
+            run("Enable Ignideck Zsh hook", helper("elkashyel-ignideck", "enable-shell", "--apply"))
+            completed.append("Ignideck shell hook")
+            run("Ignideck local inventory", helper("elkashyel-ignideck", "doctor"))
+        if stage_plan(args.profile):
+            raise ValueError("Final configuration check reported drift")
+        activation_plans(args.components, verify=True)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, KeyboardInterrupt):
+        print("\nSetup stopped. Successful apply steps: " + (", ".join(completed) or "none reported"), file=sys.stderr)
+        print("An unsuccessful child may still have partial state. Review helper history/reports, resolve conflicts, "
+              "then rerun the same reviewed setup command. No cross-installer automatic rollback.", file=sys.stderr)
+        raise
+    print("\nSetup completed for the selected scope. Open a new session to load hooks.")
+    print("This is not a runtime health, clean-machine, or complete desktop acceptance test.")
+
+
+def main(argv=None):
+    args = parse(argv)
+    home = Path.home().resolve()
+    environment(home)
+    os.umask(0o077)
+    if args.apply:
+        with lock(home):
+            apply(args, home)
+    else:
+        preflight(args, home)
+        print("\nPlan complete. No provisioning, activation, or remote downloads performed.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        print("Elkashyel setup:", error, file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("Elkashyel setup interrupted; review the individual helper state before retrying.", file=sys.stderr)
+        sys.exit(130)
