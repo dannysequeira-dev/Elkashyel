@@ -29,7 +29,7 @@ COMMANDS = {
                      "btop", "duf", "dust", "direnv", "just", "tldr", "yq", "xh",
                      "watchexec", "hyperfine", "shellcheck", "shfmt", "uv", "thefuck"),
     "ai": ("claude", "codex"),
-    "ignideck": ("ignideck",),
+    "ignideck": ("ignideck", "node", "claude", "uv"),
 }
 PROFILES = {
     "foundation": ("base", "desktop"),
@@ -153,7 +153,7 @@ def plan(groups, pins, found):
         manual.append("Productivity: review missing Arch packages and existing providers; go-yq and Python yq are different and may conflict. See docs/productivity.md.")
         manual.append("FZF Git and fzf-tab use pinned user-local plugin checkouts; Atuin and direnv hooks are opt-in. tmux restore plugins already exist in the managed overlay.")
     if "ignideck" in groups:
-        manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate provisioning phase).")
+        manual.append("Ignideck optional: https://github.com/dannysequeira-dev/ignideck (separate optional checkout: python3 bin/elkashyel-ignideck doctor). Shell functions are not visible to PATH-only inventory.")
     return {"groups": list(groups), **found, "alternative_providers": alternative,
             "missing_package_candidates": missing, "pins": pins, "unpinned": unpinned,
             "mise_install": ["mise", "install", *tools] if tools else [],

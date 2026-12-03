@@ -12,6 +12,8 @@ The exact source revision and complete file-by-file provenance have not yet been
 
 Elkashyel interfaces with Omarchy, Hyprland, Quickshell, Foot, Zsh, Starship, tmux, Neovim, LazyVim, Fastfetch and Claude Code. These projects retain their own licenses and terms; the Elkashyel license grants no rights to external services or software.
 
+Ignideck is an independent MIT-licensed project, installed from its separately reviewed checkout. The pinned revision is recorded in [manifests/ignideck.json](manifests/ignideck.json); no Ignideck source is vendored. Its upstream licenses, dependency notices, provider terms and alpha limitations remain applicable: https://github.com/dannysequeira-dev/ignideck.
+
 ## Branding and assets
 
 The project name and visual identity identify Elkashyel. The software license does not imply endorsement or affiliation. Rights and provenance for bundled graphical assets remain subject to review.

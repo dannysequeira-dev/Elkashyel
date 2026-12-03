@@ -195,6 +195,33 @@ if [[ "${ELKASHYEL_ENABLE_FNM:-1}" == 1 ]] &&
     unset _elkashyel_fnm_init
 fi
 
+
+# Optional Ignideck integration: the upstream installer generates functions but
+# does not edit .zshrc, which is owned by Elkashyel's activation transaction.
+if [[ -f "$HOME/.config/elkashyel/enable-ignideck" &&
+      ! -L "$HOME/.config/elkashyel/enable-ignideck" &&
+      "$(<"$HOME/.config/elkashyel/enable-ignideck")" == "575b1e3c1ee5acd019d7a7cd8b4f1c4fdd8763e9" &&
+      -r "$HOME/.local/share/ignideck/shell/ignideck.sh" &&
+      ! -L "$HOME/.local/share/ignideck/shell/ignideck.sh" ]] &&
+   (( ! $+_elkashyel_ignideck_loaded )); then
+    _elkashyel_ignideck_conflict=0
+    for _elkashyel_ignideck_command in ignideck workstation claude-native claude-routed \
+        claude-auto claude-auto-status claude-auto-resume claude-auto-native claude-auto-policy \
+        omni-start omni-stop omni-status omni-health omni-models omni-dashboard omni-admin \
+        omni-credential claude-fast claude-dev claude-arch claude-qa claude-improve claude-graph-refresh; do
+        if whence -- "$_elkashyel_ignideck_command" >/dev/null 2>&1; then
+            _elkashyel_ignideck_conflict=1
+            break
+        fi
+    done
+    if (( ! _elkashyel_ignideck_conflict )); then
+        source "$HOME/.local/share/ignideck/shell/ignideck.sh" &&
+            typeset -g _elkashyel_ignideck_loaded=1
+    fi
+    unset _elkashyel_ignideck_command _elkashyel_ignideck_conflict
+fi
+# End optional Ignideck integration
+
 # Prompt
 export STARSHIP_CONFIG="$HOME/.config/elkashyel/starship.toml"
 ZLE_RPROMPT_INDENT=0

@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-81%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-99%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v11 preview.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v12 preview.** The prototype and migration workflow have been exercised on Try Omarchy in QEMU. Clean-install provisioning, dependency management, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -37,6 +37,7 @@ It is an independent customization project, not a Linux distribution or an offic
 | Terminal | Foot, Zsh, Starship, tmux and graphical Fastfetch |
 | Editor | Neovim / LazyVim overlays, keymaps, language tooling configuration and Claude Code integration |
 | Presentation | Graphical screensaver with opt-in experimental native idle integration; About via native Fastfetch launcher |
+| Ignideck | Optional pinned native-first integration; reference VM accepted, separate checkout and opt-in Zsh functions |
 | Dependencies | Experimental separate inventory, exact-version Mise and fnm installation plans, Claude Code, Codex and the productivity profile |
 | Installer | Manifest-driven profiles, explicit activation, SHA-256 ownership checks, persistent transaction history, backups and rollback |
 
@@ -63,7 +64,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 81 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 99 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -93,6 +94,15 @@ python3 bin/elkashyel-deps plan --profile full --profile ignideck --json
 
 See [dependency management](docs/dependencies.md) for exact release pins and explicit user-space installation. System packages, Docker permissions and AI authentication remain operator-reviewed.
 
+## Optional Ignideck integration
+
+```bash
+python3 bin/elkashyel-ignideck doctor
+python3 bin/elkashyel-ignideck checkout --dry-run
+```
+
+Review [Ignideck integration](docs/ignideck.md) for the separate checkout, native installation, explicit shell activation and VM acceptance. No default or full profile installs it.
+
 ## Recovery
 
 ```bash
@@ -120,8 +130,8 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Native About via customized Fastfetch (prototype VM)
 - [x] Experimental idle screensaver integration — prototype VM acceptance
 - [x] Experimental exact-version system lockscreen helper — prototype VM acceptance
-- [ ] Dependency inventory and exact-pin user provisioning — VM acceptance pending
-- [ ] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration
+- [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
+- [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [ ] One-command setup on a clean Omarchy installation
 - [ ] Compatibility matrix, screenshots and release documentation
 - [x] License and community guidelines for original Elkashyel work
@@ -135,6 +145,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Dependency management and AI tools](docs/dependencies.md)
 - [Productivity suite and pinned shell plugins](docs/productivity.md)
+- [Optional Ignideck integration](docs/ignideck.md)
 - [Prototype capture](docs/prototype-capture.md)
 - [Upstream notice](docs/UPSTREAM-NOTICE.txt)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)

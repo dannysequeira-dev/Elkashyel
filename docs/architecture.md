@@ -21,6 +21,10 @@ Plan before applying. Detect upstream versions and dependencies. Use explicit pe
 
 Keep user settings separate from distributed defaults. Resolve paths at install time. Preserve upstream licenses and notices. Never ship machine-specific recovery packages.
 
+## Optional Ignideck integration
+
+A separate helper provisions the pinned Ignideck checkout and delegates its native installation, excluding OmniRoute. Ignideck generates shell functions with no rc targets; Elkashyel loads them only through an explicit marker in its managed Zsh overlay. This preserves the .zshrc activation snapshot. Independent ownership and recovery are documented in [Ignideck integration](ignideck.md). Existing installations are not automatically adopted.
+
 ## Validation gates
 
 - Static syntax, manifest and path checks; secret and provenance review.
