@@ -21,6 +21,8 @@ RECEIPT = STATE / 'receipt.json'
 JOURNAL = STATE / "transactions"
 BACKUPS = STATE / "backups"
 ACTIVATION = STATE / "activation.json"
+THEME_PREFERENCE = STATE / "theme-preference.json"
+THEME_PREFIX = ".config/omarchy/themes/elkashyel/"
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -120,7 +122,19 @@ def restore(path, value):
         atomic(path, contents(value), value["mode"])
 
 
+def guard_theme_resources(paths):
+    """The native theme journal is independent of configuration transactions."""
+    if not any(rel.startswith(THEME_PREFIX) for rel in paths):
+        return
+    preference = safe(HOME, str(THEME_PREFERENCE.relative_to(HOME)))
+    if preference.exists():
+        raise ValueError("Restore the managed Omarchy theme first using "
+                         "elkashyel-workstation restore-theme; refusing to change its resources")
+
+
 def rollback(path, tx, apply):
+    guard_theme_resources(rel for rel, change in tx["entries"].items()
+                          if change["before"] != change["after"])
     # Interrupted transactions can contain any mixture of before/after states.
     # A completed transaction must match its recorded post-state exactly.
     partial = tx["status"] in {"pending", "rolling_back"}
@@ -784,8 +798,14 @@ def main():
     if apply:
         STATE.mkdir(parents=True, exist_ok=True)
         lock_path = safe(HOME, str((STATE / 'install.lock').relative_to(HOME)))
-        lock = open(lock_path, 'a')
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        lock = os.fdopen(fd, "rb")
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Unsafe installer lock; expected a regular file")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another configuration installer operation is running") from error
     safe(HOME, str(RECEIPT.relative_to(HOME)))
     history = records()
     pending = [(path, tx) for path, tx in history if tx["status"] in {"pending", "rolling_back"}]
@@ -899,6 +919,7 @@ def main():
                 if old != data:
                     plan[rel] = (old, data)
                 next_owned[rel] = digest(data)
+    guard_theme_resources(plan)
     for rel, (old, new) in plan.items():
         print(('REMOVE' if new is None else 'CREATE' if old is None else 'UPDATE'), rel)
     print(f'{len(plan)} change(s); {"apply" if apply else "plan only"}')

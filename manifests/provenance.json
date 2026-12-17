@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "reviewed_on": "2026-12-17",
+  "reviewed_baseline": "fc84c31e53e1bc9bdea7d82b95b0cac6f2cb8498",
+  "upstream": {
+    "repository": "https://github.com/omacom/omarchy",
+    "revision": "ac2690cd7be4f47e4a255f5e2e78d904d436b068",
+    "license": "MIT",
+    "license_sha256": "717ba1949502290f8e47688ae2e323acd06c8ca47aec9f7596b15f678c1af4a2",
+    "lockscreen_patch_inputs": [
+      {
+        "upstream_path": "shell/plugins/lock/LockView.qml",
+        "sha256": "e5ec598e4dfafc0c6acb3ab8de1c3be810437ae943f6888fdcf1f92a6400876a"
+      },
+      {
+        "upstream_path": "shell/plugins/lock/Service.qml",
+        "sha256": "cf9da581ab749194d44d5f7f73dc028704373f59dd6b131a90b9c07419fed7c9"
+      }
+    ]
+  },
+  "resources": [
+    {
+      "path": "modules/ai-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/claude.lua",
+      "sha256": "21f433bc334991db6d7cc59cd4758f6b107052e7b9a8f8c0f7c7a73640ab48b6",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/ai-overlays/.config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel-claude.lua",
+      "sha256": "3ea6a93f09a3181065c9b5c8472210df0b0c7c728dfdb22a7f1b2ab46d40b640",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/assets/.config/elkashyel/fastfetch/logo.png",
+      "sha256": "d6649094b3a7177a21131c5c2a156d795ae410f39c19acf2af2b5ebf89a5ef51",
+      "origin": "owner-declared-ai-generated",
+      "license": "project asset; owner confirms original project generation and no supplied third-party artwork"
+    },
+    {
+      "path": "modules/assets/.config/omarchy/themes/elkashyel/backgrounds/01-promised-mountain.png",
+      "sha256": "d4950ad49ea2ce948bf4f81c02124e081333b173e66de9a8aa27e4f34af9be04",
+      "origin": "owner-declared-ai-generated",
+      "license": "project asset; owner confirms original project generation and no supplied third-party artwork"
+    },
+    {
+      "path": "modules/assets/.config/omarchy/themes/elkashyel/colors.toml",
+      "sha256": "e556fb96302676c81b92ec0b41f42ee673d3d2d0dc46e83cc8fe7c8b6fd8cb57",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/assets/.config/omarchy/themes/elkashyel/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/hypr/looknfeel.lua",
+      "sha256": "dcb1ef50e8b8233b66d3e119650b7bbe84108d69b6beed6906415dce08153957",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/extensions/omarchy-menu.jsonc",
+      "sha256": "557c4d32be9625a3e28d6e74240b1ab603597b7d7ccdf210ac3c247db56b1d98",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/BarWidget.qml",
+      "sha256": "0dc1028a2c842bd59dd0da176be335fadd3957b637218bc6b66c02b4054d6871",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/panels/clock/BarWidget.qml",
+      "upstream_sha256": "e73f7a17f74ade40711dffa8262c1773b7bf74fd65a3047011317f588af9f3f6",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/DashboardExtras.qml",
+      "sha256": "16a8418ff67a0396766dbd02263fa6165271b2f3f8f08c380f73aea7f265660b",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Model.js",
+      "sha256": "8a2645eb75b22d4ee4b278e19b5092a91638f4b3af9a704999f7cd86d7f1091e",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/panels/clock/Model.js",
+      "upstream_sha256": "8a2645eb75b22d4ee4b278e19b5092a91638f4b3af9a704999f7cd86d7f1091e",
+      "relationship": "identical",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/Panel.qml",
+      "sha256": "2bca5539871fc574680ee865183b1b77dbc3429e5476032cf3a24c34a68f59f9",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/panels/clock/Panel.qml",
+      "upstream_sha256": "9eed7b315a07c61aeb57aa9ed7ae27b126eea91ecc66af0b5f49ce792ef56b7c",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/WallClock.qml",
+      "sha256": "369c0c5313a56b9963e6b1853ebf9294b666c3ec9aa9fa819f3becb024a5261d",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/panels/clock/WallClock.qml",
+      "upstream_sha256": "369c0c5313a56b9963e6b1853ebf9294b666c3ec9aa9fa819f3becb024a5261d",
+      "relationship": "identical",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/dashboard-notifications.py",
+      "sha256": "e4d2e92230f91556fca79f57a7320263716e6f82b32df1383f99ed00743eebcd",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.clock/manifest.json",
+      "sha256": "a0208f10822ea429d69a85597980c64c88bb334136d5e60b7651e446c9c12b54",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/panels/clock/manifest.json",
+      "upstream_sha256": "81d320cae7a86c14f961cf3586dbfeecbe689cd002e0a37a502a01c6da781d26",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/BarWidget.qml",
+      "sha256": "78523bc579c76fa1df43ba3048ba1b156308d4dddf1f39fbe8c97bc66290b28a",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/menu/BarWidget.qml",
+      "upstream_sha256": "12e95ff07365eeb60d102d9a4d5f07d65fed5f3eb3f9b9b25c6ac698e0e5b9ee",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/Menu.qml",
+      "sha256": "c9fa521d5705bdf7924ebde0866944e35b66923d39ad721274a6e97723e78ffc",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/menu/Menu.qml",
+      "upstream_sha256": "f76b25be69e80fbb139d29ca8e4bca8a98078f559d203750c3ced0f86f6d5f21",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/MenuModel.js",
+      "sha256": "52178e52dddd6c553b4406c2a2a55122f3d55c632ef0075d923da84603e06caa",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/menu/MenuModel.js",
+      "upstream_sha256": "52178e52dddd6c553b4406c2a2a55122f3d55c632ef0075d923da84603e06caa",
+      "relationship": "identical",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.menu/manifest.json",
+      "sha256": "4c84be5bd9a3413613ebd9c2195246a4b5501c5f2e16e23ec39fad9d907a158b",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/menu/manifest.json",
+      "upstream_sha256": "2cf1fe472ac75116c221a01999864bc2227f567ab42d6b61565b96551a44c060",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/Workspaces.qml",
+      "sha256": "3c7dd85bbd2baa1bd4a3f9d397fbce4ea4de52d9bce1cc26777810851157873d",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/bar/widgets/Workspaces.qml",
+      "upstream_sha256": "a320502697738957ad4e04ce68ce06cd9163e8b2fddccac72bc888224778d96d",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/desktop-overlays/.config/elkashyel/overlays/omarchy/plugins/elkashyel.workspaces/manifest.json",
+      "sha256": "edf27a5d725ae88b3305173b78fd61e41c8e70815335b184b725e1bcd3c0dcc4",
+      "origin": "omarchy-upstream",
+      "upstream_path": "shell/plugins/bar/widgets/Workspaces.manifest.json",
+      "upstream_sha256": "4f381b91cd9e6306870e7ac03ce10ad20248178b45c7cd5d738fda6924df5da3",
+      "relationship": "adapted",
+      "license": "MIT"
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/foot/foot.ini",
+      "sha256": "e55e1d1b2e52ab62fba0c9dd3f646f7a1147506171e711ba089bfedc0cfe1fd7",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/nvim/after/lsp/angularls.lua",
+      "sha256": "2432f750bf4ba60a76f904d69e404fce514b9e0c06a8919ba3d03da03462fa91",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/keymaps.lua",
+      "sha256": "637aad0eb561e5ddaca054663abc156c0715b4eebb33d431f5b72a90f8478bfa",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/elkashyel/options.lua",
+      "sha256": "676f9c33662bcf58778d1b738f4b3d26d5bd8a4716ab41868a704273cf7f3e8d",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/nvim/lua/plugins/zz-elkashyel.lua",
+      "sha256": "fd33d089a01d5f6272f52a8655e064ca37fa34823e88f729429baf654ec1312b",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/developer-overlays/.config/elkashyel/overlays/tmux/tmux.conf",
+      "sha256": "473fcd0c6105f2dd1fd364e92dce1117453fdca6e7a251148df28eb8d8424340",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/presentation/.config/elkashyel/fastfetch/config.jsonc",
+      "sha256": "fa89119f11c1566af2af206da3036cad79ddf411b661c0e6aa1e4c2f51ed1cf9",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/presentation/.config/elkashyel/screensaver/shell.qml",
+      "sha256": "51a2dd8d445c1fcad513972cecab036c70cb36ddbadb3abe208d9c1f68776a51",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/terminal/.config/elkashyel/starship.toml",
+      "sha256": "372f737575e6511f98bdf6a04aa2647a1872b0326d2a020f58aeb5eb80d854bb",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    },
+    {
+      "path": "modules/terminal/.config/elkashyel/zsh/interactive.zsh",
+      "sha256": "dac8b5293087a08ab91524deb735803ceb626fd3b63616c03432e18db752b943",
+      "origin": "project-overlay-review",
+      "note": "Project-specific overlay/configuration inspected; exact authorship and any earlier source fragments not independently established."
+    }
+  ],
+  "external_git_pins": [
+    {
+      "repository": "https://github.com/junegunn/fzf-git.sh",
+      "commit": "57ef995e245923ae05721e876c42100a1896ad6c"
+    },
+    {
+      "repository": "https://github.com/Aloxaf/fzf-tab",
+      "commit": "24105b15714bfec37989ed5c5b6e60f572253019"
+    },
+    {
+      "repository": "https://github.com/dannysequeira-dev/ignideck",
+      "commit": "575b1e3c1ee5acd019d7a7cd8b4f1c4fdd8763e9",
+      "tag": "v0.1.0-alpha.1"
+    },
+    {
+      "repository": "https://github.com/actions/checkout",
+      "commit": "11bd71901bbe5b1630ceea73d27597364c9af683",
+      "tag": "v4.2.2"
+    }
+  ],
+  "limitations": [
+    "Hashes describe reviewed repository bytes, not a legal or vulnerability certification.",
+    "External commits and listed tags were resolved at review time; runtime downloads and transitive dependencies are not cryptographically locked by Elkashyel.",
+    "Project-overlay-review rows need maintainer confirmation of any previously copied fragments before stable release.",
+    "Asset provenance is the owner's declaration, not a third-party rights or similarity determination."
+  ]
+}

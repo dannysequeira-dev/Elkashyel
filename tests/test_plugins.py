@@ -1,6 +1,7 @@
 """Offline checks for explicit plugin provisioning and Zsh syntax."""
 import importlib.machinery
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -52,6 +53,28 @@ class PluginTests(unittest.TestCase):
             with patch.object(plugins, "git", side_effect=[url, revision, " M fzf-git.sh"]):
                 with self.assertRaisesRegex(ValueError, "modified"):
                     plugins.status(root, "fzf-git")
+
+    def test_git_environment_is_sanitized(self):
+        result = subprocess.CompletedProcess(["git"], 0, stdout="ok")
+        with patch.dict(os.environ, {"GIT_DIR":"/unexpected", "GIT_INDEX_FILE":"/unexpected"}), \
+             patch.object(plugins.subprocess, "run", return_value=result) as run:
+            self.assertEqual(plugins.git("status"), "ok")
+        self.assertNotIn("GIT_DIR", run.call_args.kwargs["env"])
+        self.assertNotIn("GIT_INDEX_FILE", run.call_args.kwargs["env"])
+        self.assertEqual(run.call_args.kwargs["env"]["GIT_OPTIONAL_LOCKS"], "0")
+        self.assertIn("core.fsmonitor=false", run.call_args.args[0])
+
+    def test_hidden_index_changes_refused(self):
+        for listing in ("S fzf-git.sh", "h fzf-git.sh"):
+            with self.subTest(listing=listing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                target = root / "fzf-git"
+                (target / ".git").mkdir(parents=True)
+                (target / "fzf-git.sh").write_text("# test stub")
+                url, revision, _ = plugins.PLUGINS["fzf-git"]
+                with patch.object(plugins, "git", side_effect=[url, revision, "", listing]):
+                    with self.assertRaisesRegex(ValueError, "hidden index"):
+                        plugins.status(root, "fzf-git")
 
     def test_verified_install_is_noop(self):
         with tempfile.TemporaryDirectory() as tmp:

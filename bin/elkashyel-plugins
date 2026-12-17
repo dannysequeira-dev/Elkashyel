@@ -16,8 +16,12 @@ PLUGINS = {
 
 
 def git(*args):
-    return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *map(str, args)],
-                          check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    # As with the Ignideck helper, do not trust inherited repository/index
+    # overrides or allow Git's optional index refresh during a read-only plan.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *map(str, args)],
+                          env=env, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
 def safe_root(home):
@@ -44,6 +48,8 @@ def status(root, name):
         raise ValueError("Plugin revision differs: " + name)
     if git("-C", target, "status", "--porcelain", "--untracked-files=all", "--ignored"):
         raise ValueError("Plugin checkout is modified: " + name)
+    if any(line[:1].islower() or line.startswith("S ") for line in git("-C", target, "ls-files", "-v").splitlines()):
+        raise ValueError("Plugin checkout contains hidden index changes: " + name)
     if (target / entry).is_symlink() or not (target / entry).is_file():
         raise ValueError("Plugin entry point missing or unsafe: " + name)
     return "verified"

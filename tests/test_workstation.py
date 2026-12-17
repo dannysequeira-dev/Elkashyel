@@ -1,4 +1,5 @@
 """Container and native theme contracts; no real sudo, Pacman or desktop calls."""
+import fcntl
 import importlib.machinery
 import importlib.util
 import json
@@ -163,6 +164,16 @@ class ThemeTests(unittest.TestCase):
     def test_modified_existing_theme_refused_before_native_change(self):
         with patch.object(workstation, "verify_staged_theme", side_effect=ValueError("modified")):
             with self.assertRaisesRegex(ValueError, "modified"):
+                workstation.theme(self.home, True)
+        self.assertEqual(self.changes, [])
+        self.assertIsNone(workstation.read_journal(self.home))
+
+    def test_theme_refuses_concurrent_configuration_mutation(self):
+        lock = self.home / ".local/state/elkashyel/install.lock"
+        lock.parent.mkdir(parents=True)
+        with lock.open("wb") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaisesRegex(ValueError, "configuration installer"):
                 workstation.theme(self.home, True)
         self.assertEqual(self.changes, [])
         self.assertIsNone(workstation.read_journal(self.home))

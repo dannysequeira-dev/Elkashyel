@@ -60,14 +60,14 @@ When the plan is accepted, repeat with `--apply` from an interactive terminal. A
 
 - `--containers` previews local Pacman state without sudo, database refresh or downloads. On apply it refuses known pending system updates or a plan that touches installed packages, requests normal interactive Pacman confirmation for missing packages, and verifies Docker/Compose/Buildx/LazyDocker CLI versions. The user must confirm repository snapshot coherence; a successful local print plan does not prove current mirror compatibility. Do not refresh the database or attempt a partial upgrade if installation fails. The coordinator never enables a daemon, changes socket access or adds users to the docker group.
 - Clean Hyprland or shell activation selects the staged Elkashyel theme by default after configuration verification, via `omarchy theme set Elkashyel`. A theme already active is neither reselected nor adopted. The helper verifies staged theme bytes against the manifest and ownership receipt, and saves the previous native theme before the change. Omarchy may notify/reload the live desktop as part of its native operation. Use `--keep-theme` to opt out; legacy migration and stage-only setup do not select a theme.
-- Theme selection has a separate preference journal at `~/.local/state/elkashyel/theme-preference.json`. Restore the original theme before deactivation, rollback or uninstall that removes managed theme assets:
+- Theme selection shares the configuration installer's mutation lock and has a separate preference journal at `~/.local/state/elkashyel/theme-preference.json`. Restore the original theme before deactivation, rollback or uninstall that removes managed theme assets:
 
 ```bash
 python3 bin/elkashyel-workstation restore-theme --dry-run
 python3 bin/elkashyel-workstation restore-theme --apply
 ```
 
-A subsequently selected unrelated theme is not overwritten. Interrupted native selection retains its journal; inspect the current theme and retry the reviewed operation. Package installation and native theme selection are not part of the configuration installer's atomic journal; packages are not automatically removed by rollback. Live Omarchy/Pacman acceptance remains required.
+The configuration installer refuses any transaction modifying the managed theme resources while this preference journal exists. If the theme was selected outside Elkashyel and has no journal, choose another native theme manually before removing the assets. A subsequently selected unrelated theme is not overwritten. Interrupted native selection retains its journal; inspect the current theme and retry the reviewed operation. Package installation and native theme selection are not part of the configuration installer's atomic journal; packages are not automatically removed by rollback. Live Omarchy/Pacman acceptance remains required.
 
 ## Execution and recovery contract
 

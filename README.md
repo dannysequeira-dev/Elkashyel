@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-159%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-170%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v14 candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v15 release candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Foundation v14 is merged; v15 adds release auditing and hardening. Complete clean-install provisioning, cross-version compatibility and stable release readiness remain gated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -47,11 +47,11 @@ Profiles stage files; they do not install system dependencies or automatically a
 
 | Profile | Resources | Scope |
 | --- | ---: | --- |
-| `foundation` (default) | 8 | Assets, presentation and terminal |
+| `foundation` (direct CLI default) | 8 | Assets, presentation and terminal |
 | `desktop` | 21 | Assets, presentation and desktop overlays |
 | `developer` | 8 | Terminal and editor overlays |
 | `ai` | 2 | Claude Code overlays |
-| `full` | 31 | All staged resources |
+| `full` (unified setup default) | 31 | All staged resources |
 
 ## Unified setup (reference VM accepted)
 
@@ -76,11 +76,12 @@ Requires Python 3 on an existing Linux/Omarchy environment. Run as a regular use
 ```bash
 git clone https://github.com/dannysequeira-dev/Elkashyel.git
 cd Elkashyel
+python3 scripts/release-audit.py
 python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 159 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 170 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -97,7 +98,7 @@ python3 bin/elkashyel activate --component fastfetch --dry-run
 python3 bin/elkashyel history
 ```
 
-Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Native theme selection has a separate preference journal; restore it before removing managed theme files. Omarchy may reload its theme when selected. Other live reloads remain operator-controlled.
+Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Native theme selection has a separate preference journal; restore it before changing/removing managed theme files. The installer refuses such changes while a preference journal exists. Switch away manually before removing assets if the native theme was already selected outside Elkashyel. Omarchy may reload its theme when selected. Other live reloads remain operator-controlled.
 
 ## Dependency inventory
 
@@ -149,14 +150,19 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [x] Unified setup coordinator — v13 existing reference VM acceptance
-- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation in progress
-- [ ] Compatibility matrix, screenshots and release documentation
+- [ ] Full native clean-machine acceptance, repeat/reboot and recovery — deferred from v14 to the stable release gate
+- [x] Compatibility/evidence matrix and release candidate documentation
+- [ ] Runtime screenshots and final candidate acceptance
 - [x] License and community guidelines for original Elkashyel work
-- [ ] Complete upstream and asset provenance review
+- [x] Exact widget/lockscreen upstream comparison, asset declarations and resource inventory
+- [ ] Complete remaining overlay authorship and external dependency/security review
 - [ ] First public release
 
 ## Documentation and attribution
 
+- [Changelog](CHANGELOG.md)
+- [v15 release readiness and acceptance gates](docs/release-readiness.md)
+- [Resource provenance manifest](manifests/provenance.json)
 - [Architecture](docs/architecture.md)
 - [Unified setup](docs/setup.md)
 - [Clean installation validation](docs/clean-install.md)
@@ -178,7 +184,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 
 ## License
 
-Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice preserves Omarchy's MIT license text; exact captured-version provenance and other applicable notices remain to be verified. Original Elkashyel work is licensed under the [MIT License](LICENSE). Third-party code and assets remain subject to their respective licenses and terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
+Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice matches Omarchy's MIT license at the audited revision. The provenance manifest identifies compared widget files, patch inputs and owner-declared project assets; other overlay authorship and applicable dependency notices still require review. Original Elkashyel work is licensed under the [MIT License](LICENSE). Third-party code and assets remain subject to their respective licenses and terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 

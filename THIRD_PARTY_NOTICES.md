@@ -6,7 +6,7 @@ The root [MIT license](LICENSE) applies to original Elkashyel work. It does not 
 
 The current prototype includes adapted Omarchy shell plugins and configuration. The upstream MIT notice is reproduced in [docs/UPSTREAM-NOTICE.txt](docs/UPSTREAM-NOTICE.txt), including the copyright of David Heinemeier Hansson. Upstream: https://github.com/omacom/omarchy.
 
-The exact source revision and complete file-by-file provenance have not yet been verified. Other imported material may require additional notices. This document is not a certification that all licensing obligations have been resolved.
+Foundation v15 compared 11 widget files to [Omarchy commit ac2690c](https://github.com/omacom/omarchy/tree/ac2690cd7be4f47e4a255f5e2e78d904d436b068): three match exactly and eight are adapted. It also verified the original hashes of both version-specific lockscreen patch inputs and the exact MIT license body at that revision. The [resource provenance manifest](manifests/provenance.json) records paths, hashes, relationships and the source pin. The remaining project-specific overlay/configuration entries were inventoried and inspected but their exact authorship and any previously copied fragments are not independently established. Other imported material may require additional notices. This is not a certification that all licensing obligations have been resolved.
 
 ## External integrations
 
@@ -16,8 +16,8 @@ Ignideck is an independent MIT-licensed project, installed from its separately r
 
 ## Branding and assets
 
-The project name and visual identity identify Elkashyel. The software license does not imply endorsement or affiliation. Rights and provenance for bundled graphical assets remain subject to review.
+The project name and visual identity identify Elkashyel. The software license does not imply endorsement or affiliation. On 2026-12-17, the project owner confirmed both bundled PNG assets (logo and wallpaper) are original project creations generated with AI and do not incorporate third-party artwork supplied by the owner. Their exact hashes are recorded in the provenance manifest. This is an owner declaration, not an independent rights or similarity assessment.
 
 ## Before the first release
 
-Record exact upstream revisions, identify derivative files and their applicable licenses, verify asset rights, and retain all required notices. Contributions that import third-party material must include source and license information.
+Review remaining overlay authorship and applicable external/transitive dependency notices, confirm asset rights, and retain all required notices. Contributions that import third-party material must include source and license information.

@@ -15,3 +15,6 @@ There is no guaranteed response SLA. Please coordinate disclosure with the maint
 ## Security boundaries
 
 The installer is intended to run as an unprivileged user. Existing Omarchy authentication, session lock, boot and update mechanisms should remain intact. Backups and rollback reduce risk but are not a substitute for system backups. Do not upload `~/.local/state/elkashyel/`, which may contain original configuration contents.
+
+
+The v15 [release audit](docs/release-readiness.md) documents reviewed controls and open acceptance gates. The offline inventory gate does not scan all dependencies or certify vulnerability freedom. Container package installation is explicit and interactive; daemon permissions and the experimental privileged lockscreen helper are outside default setup. Restore the managed native theme preference before mutating its source assets.

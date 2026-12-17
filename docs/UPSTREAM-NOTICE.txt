@@ -1,5 +1,5 @@
-Omarchy upstream license, retrieved from https://github.com/omacom/omarchy/blob/quattro/LICENSE
-Exact captured version provenance remains to be verified.
+Omarchy upstream license, verified at https://github.com/omacom/omarchy/blob/ac2690cd7be4f47e4a255f5e2e78d904d436b068/LICENSE
+See manifests/provenance.json for verified resource comparisons and remaining limitations.
 
 Copyright (c) David Heinemeier Hansson
 
