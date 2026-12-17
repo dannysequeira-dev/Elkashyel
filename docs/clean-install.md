@@ -27,7 +27,7 @@ Review all plans and preserve a VM snapshot. Apply the selected desktop componen
 - Select the native theme, test Hyprland config errors, Quickshell launcher/apps/dashboard/workspaces, native lock and idle behavior, editor runtime and terminal behavior. Record exact versions and logs.
 - Repeat installation, reboot and verify, test deactivation/rollback on a disposable snapshot; verify the original reference VM remains compatible.
 
-Do not merge the candidate until the previous v13 PR is merged, CI passes for the final branch, and the clean guest acceptance is reviewed.
+Default merge gate: v13 merged, final-commit CI passes, and clean guest acceptance reviewed. The owner may explicitly defer the live clean-guest gate for a pre-alpha development-only merge; this does not waive clean acceptance for release. See the dated decision below.
 
 ## Second increment: native terminal bootstrap
 
@@ -58,3 +58,9 @@ Explicit `--containers` previews Docker, Compose, Buildx and LazyDocker against 
 These additions require live clean-guest acceptance: inspect the package plan and repository coherence, exercise interactive apply and repeat, confirm Docker CLI versions and separately test an operator-approved daemon/container workflow, observe the native theme and session after reboot, restore on a disposable snapshot, and reapply. Mocked tests and fixture-based shell interaction cannot establish these live results.
 
 Offline validation of this increment: 159 tests collected, 158 passed, one skipped intentionally (the Zsh-absent guest test), zero failures, on a Linux checkout with Zsh and disposable home fixtures. The container operations used mocked Pacman/sudo calls and theme selection/restoration used a native-command test double. This is not live Omarchy acceptance.
+
+## Development-only merge decision (2026-12-17, Costa Rica)
+
+The original Omarchy reference VM remained available, but a new clean guest could not be installed due to connectivity constraints. The operator reported that the requested checks and both `python3 bin/elkashyel-workstation containers --apply` and `python3 bin/elkashyel-workstation theme --apply` succeeded on that existing reference VM using implementation candidate `300c714`. Raw command logs, exact versions, whether container packages were freshly installed or reused, native theme restoration and reboot were not independently captured. This report establishes operator-reported reference-VM success only; it is not a clean installation or full recovery certificate.
+
+The owner explicitly approved a squash merge into main as a pre-alpha development candidate **only if final-commit CI passes**, deferring the live clean-install gate. The existing README roadmap remains unchecked for clean-machine setup. No release/tag or production/stable readiness is approved. Before a stable release, complete the clean guest gates above (including package/runtime readiness, the full native desktop/editor and optional integration scope, repeat install, reboot, separate Docker daemon/use and theme restoration tests, and recoverable deactivation/uninstall). Record the exact tested SHA, versions, logs and compatibility scope. Do not silently treat this exception as fresh-machine acceptance.
