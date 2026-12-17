@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Explicit Arch container provisioning and journaled native Omarchy theme selection."""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+PACMAN = "/usr/bin/pacman"
+SUDO = "/usr/bin/sudo"
+PACKAGES = ("docker", "docker-compose", "docker-buildx", "lazydocker")
+THEME = "Elkashyel"
+THEME_REL = ".config/omarchy/themes/elkashyel/"
+
+
+def executable(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def command(argv, *, allow_empty_exit=False):
+    env = dict(os.environ, LC_ALL="C")
+    result = subprocess.run(argv, text=True, capture_output=True, env=env)
+    if result.returncode and not (allow_empty_exit and result.returncode == 1
+                                  and not result.stdout.strip() and not result.stderr.strip()):
+        raise ValueError(shlex.join(argv) + " failed: " + result.stderr.strip())
+    return result.stdout
+
+
+def package_versions(output):
+    versions = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) != 2 or fields[0] in versions or not re.fullmatch(r"[a-zA-Z0-9@._+\-]+", fields[0]):
+            raise ValueError("Unexpected Pacman package listing; review manually")
+        versions[fields[0]] = fields[1]
+    return versions
+
+
+def container_plan():
+    if not executable(PACMAN):
+        raise ValueError("Arch Pacman is required for container provisioning")
+    installed = package_versions(command([PACMAN, "-Q"]))
+    missing = tuple(name for name in PACKAGES if name not in installed)
+    for name in PACKAGES:
+        print("PACKAGE", name, installed.get(name, "missing"), flush=True)
+    if not missing:
+        print("All requested container packages are installed; no package transaction.")
+        return ()
+    # The local sync database is never refreshed here. Refuse a known pending upgrade
+    # or a planned change to any installed package; the operator must confirm that
+    # the existing repository snapshot is coherent before proceeding.
+    if command([PACMAN, "-Qu"], allow_empty_exit=True).strip():
+        raise ValueError("Pending system updates; use the supported Omarchy update path first")
+    planned = package_versions(command([PACMAN, "-Sp", "--needed", "--print-format", "%n %v", "--", *missing]))
+    if not set(missing) <= set(planned):
+        raise ValueError("Missing requested packages in Pacman transaction printout")
+    if set(installed) & set(planned):
+        raise ValueError("Transaction would touch an existing package; review system upgrade first")
+    for name, version in planned.items():
+        print("INSTALL", name, version, flush=True)
+    print("REVIEW local repository coherence; no database refresh, upgrade, or daemon privilege changes.")
+    return missing
+
+
+def containers(apply):
+    missing = container_plan()
+    if not apply:
+        print("Plan only; no privileged commands or network installation.")
+        return
+    if missing:
+        if not executable(SUDO) or not sys.stdin.isatty():
+            raise ValueError("Container installation requires sudo and an interactive terminal for confirmation")
+        # Pacman displays its own transaction and confirmation prompt. Do not pass
+        # --noconfirm, -Sy or -Syu; this routine never starts a system upgrade.
+        subprocess.run([SUDO, PACMAN, "-S", "--needed", "--", *missing], check=True)
+    installed = package_versions(command([PACMAN, "-Q"]))
+    if not set(PACKAGES) <= set(installed):
+        raise ValueError("Container package verification failed")
+    for argv in (["/usr/bin/docker", "--version"], ["/usr/bin/docker", "compose", "version"],
+                 ["/usr/bin/docker", "buildx", "version"], ["/usr/bin/lazydocker", "--version"]):
+        print(command(argv).strip())
+    print("Container CLI verification complete. Docker service, context and socket access remain operator-controlled.")
+
+
+def safe(home, relative):
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        raise ValueError("Unsafe local path: " + str(relative))
+    path = home
+    for part in rel.parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError("Symlink refused: " + str(path))
+        if path != home / relative and path.exists() and not path.is_dir():
+            raise ValueError("Non-directory ancestor: " + str(path))
+    return path
+
+
+def journal_path(home):
+    path = safe(home, ".local/state/elkashyel/theme-preference.json")
+    if path.exists() and not path.is_file():
+        raise ValueError("Unsafe theme preference journal")
+    return path
+
+
+def theme_name(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,127}", value):
+        raise ValueError("Unexpected native theme name; review manually")
+    return re.sub(r"[- _]+", "-", value.casefold())
+
+
+def native_theme():
+    if not shutil.which("omarchy"):
+        raise ValueError("Native Omarchy CLI is required for theme selection")
+    current = command(["omarchy", "theme", "current"]).strip()
+    theme_name(current)
+    return current
+
+
+def read_journal(home):
+    path = journal_path(home)
+    if not path.exists():
+        return None
+    state = json.loads(path.read_text())
+    if (not isinstance(state, dict) or set(state) != {"previous", "target", "status"}
+            or state["target"] != THEME or state["status"] not in ("pending", "applied")
+            or theme_name(state["previous"]) == theme_name(THEME)):
+        raise ValueError("Invalid theme preference journal; review manually")
+    return state
+
+
+def write_journal(home, state):
+    path = journal_path(home)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, name = tempfile.mkstemp(prefix=".theme-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(state, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+        fd_dir = os.open(path.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(fd_dir)
+        finally:
+            os.close(fd_dir)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+@contextmanager
+def theme_lock(home):
+    path = safe(home, ".local/state/elkashyel/theme-preference.lock")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Unsafe theme preference lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another theme preference operation is running") from error
+        yield
+    finally:
+        os.close(fd)
+
+
+def verify_staged_theme(home):
+    manifest = json.loads((ROOT / "manifest.json").read_text())
+    receipt = json.loads(safe(home, ".local/state/elkashyel/receipt.json").read_text())
+    theme_files = [item for item in manifest["modules"]["assets"] if item["target"].startswith(THEME_REL)]
+    if not theme_files:
+        raise ValueError("Missing theme resources in manifest")
+    for item in theme_files:
+        target = safe(home, item["target"])
+        expected = hashlib.sha256((ROOT / item["source"]).read_bytes()).hexdigest()
+        if not target.is_file() or receipt.get(item["target"]) != expected or hashlib.sha256(target.read_bytes()).hexdigest() != expected:
+            raise ValueError("Missing or modified managed theme resource: " + item["target"])
+
+
+def theme_plan(home, restore=False):
+    current = native_theme()
+    state = read_journal(home)
+    current_key = theme_name(current)
+    target_key = theme_name(THEME)
+    if restore:
+        if state is None:
+            print("No managed theme preference to restore.")
+            return current, state
+        if current_key not in (target_key, theme_name(state["previous"])):
+            raise ValueError("Theme changed outside Elkashyel; refusing to overwrite it")
+        print("RESTORE native theme:", state["previous"], "(currently", current + ")")
+    else:
+        if state and current_key != target_key:
+            if state["status"] != "pending" or current_key != theme_name(state["previous"]):
+                raise ValueError("Theme changed outside Elkashyel; use --keep-theme or reconcile the journal manually")
+        print("KEEP theme:" if current_key == target_key else "SELECT theme:", THEME, "(currently", current + ")")
+    return current, state
+
+
+def set_native_theme(name):
+    subprocess.run(["omarchy", "theme", "set", name], check=True)
+    if theme_name(native_theme()) != theme_name(name):
+        raise ValueError("Omarchy theme verification failed; preference journal retained")
+
+
+def theme(home, apply, restore=False):
+    if not apply:
+        theme_plan(home, restore)
+        print("Plan only; no theme changes.")
+        return
+    with theme_lock(home):
+        current, state = theme_plan(home, restore)
+        if restore:
+            if state is None:
+                return
+            if theme_name(current) != theme_name(state["previous"]):
+                set_native_theme(state["previous"])
+            journal_path(home).unlink()
+            print("Previous theme restored.")
+            return
+        verify_staged_theme(home)
+        if theme_name(current) == theme_name(THEME):
+            if state and state["status"] == "pending":
+                write_journal(home, {**state, "status": "applied"})
+            return
+        if state is None:
+            state = {"previous": current, "target": THEME, "status": "pending"}
+            write_journal(home, state)
+        set_native_theme(THEME)
+        write_journal(home, {**state, "status": "applied"})
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("containers", "theme", "restore-theme"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if not sys.platform.startswith("linux") or os.geteuid() == 0:
+        raise ValueError("Run on Linux as a regular user, never sudo")
+    home = Path.home().resolve()
+    if os.environ.get("XDG_CONFIG_HOME") and Path(os.environ["XDG_CONFIG_HOME"]) != home / ".config":
+        raise ValueError("Nonstandard XDG_CONFIG_HOME; review manually")
+    os.umask(0o077)
+    if args.action == "containers":
+        containers(args.apply)
+    else:
+        theme(home, args.apply, restore=args.action == "restore-theme")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as error:
+        print("Elkashyel workstation:", error, file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("Elkashyel workstation interrupted; inspect package state or theme preference journal.", file=sys.stderr)
+        sys.exit(130)

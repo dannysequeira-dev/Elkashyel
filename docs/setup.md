@@ -1,4 +1,4 @@
-# Unified setup — Foundation v13 preview
+# Unified setup — Foundation v14 candidate
 
 Elkashyel is an overlay for an existing, working Omarchy installation, not a distribution installer. The root `install.sh` is a small entry point to `bin/elkashyel-setup`, an unprivileged coordinator of the already-reviewed helpers. Its default is a local plan, not an installation.
 
@@ -33,6 +33,8 @@ These commands assume the necessary existing packages, native Claude Code, Node,
 | `--activate COMPONENT` | Repeatable selection of fastfetch, zsh, foot, tmux, nvim, hyprland, shell or screensaver |
 | `--clean` | Select native activation for Zsh, Foot, Hyprland, shell and Neovim rather than legacy migration |
 | `--development-tools` | Separate exact fnm 1.39.0 bootstrap followed by Node 24.23.0, pnpm 12.25.1 and .NET SDK 10.0.404 provisioning |
+| `--containers` | Install missing official Arch Docker, Compose, Buildx and LazyDocker packages after local preflight and interactive confirmation |
+| `--keep-theme` | Retain the current Omarchy theme instead of selecting Elkashyel during clean Hyprland/shell activation |
 | `--plugins` | Existing pinned FZF Git and fzf-tab checkout helper |
 | `--atuin`, `--direnv` | Explicit user-owned shell markers; requires requested Zsh activation and existing binary |
 | `--ignideck` | Existing pinned native-only Ignideck checkout, install and shell marker; requires requested Zsh activation |
@@ -44,15 +46,36 @@ Selections are deterministic and deduplicated. Activations must be compatible wi
 ./install.sh --dry-run --activate core --activate nvim --activate hyprland --activate shell --activate screensaver
 ```
 
-Do not activate those migrations blindly on a new installation. Theme selection, LazyVim extra installation, TPM/resurrect/continuum provisioning, package upgrades, Docker permissions, boot/lockscreen modifications, global runtime selection and real AI login/routing are separate operator-reviewed steps. See [dependencies](dependencies.md), [productivity](productivity.md), [Ignideck](ignideck.md) and [lockscreen](lockscreen.md). The optional Atuin and direnv markers preserve existing user files and never import history, sync accounts or authorize .envrc files. Existing environment overrides take precedence.
+Do not activate those migrations blindly on a new installation. LazyVim plugin synchronization, TPM/resurrect/continuum provisioning, system upgrades, Docker daemon/socket permissions, boot/lockscreen modifications, terminal selection, global runtime selection and real AI login/routing are separate operator-reviewed steps. See [dependencies](dependencies.md), [productivity](productivity.md), [Ignideck](ignideck.md) and [lockscreen](lockscreen.md). The optional Atuin and direnv markers preserve existing user files and never import history, sync accounts or authorize .envrc files. Existing environment overrides take precedence.
+
+## Clean desktop and containers
+
+On a supported, existing clean Omarchy installation, resolve system prerequisites (including Zsh and Mise), then preview the complete selected desktop/developer scope:
+
+```bash
+./install.sh --dry-run --clean --activate core --activate hyprland --activate shell --activate nvim --development-tools --plugins --containers
+```
+
+When the plan is accepted, repeat with `--apply` from an interactive terminal. Add `--atuin --direnv --ignideck` only after their prerequisites are functional. Screensaver activation is a separate opt-in.
+
+- `--containers` previews local Pacman state without sudo, database refresh or downloads. On apply it refuses known pending system updates or a plan that touches installed packages, requests normal interactive Pacman confirmation for missing packages, and verifies Docker/Compose/Buildx/LazyDocker CLI versions. The user must confirm repository snapshot coherence; a successful local print plan does not prove current mirror compatibility. Do not refresh the database or attempt a partial upgrade if installation fails. The coordinator never enables a daemon, changes socket access or adds users to the docker group.
+- Clean Hyprland or shell activation selects the staged Elkashyel theme by default after configuration verification, via `omarchy theme set Elkashyel`. A theme already active is neither reselected nor adopted. The helper verifies staged theme bytes against the manifest and ownership receipt, and saves the previous native theme before the change. Omarchy may notify/reload the live desktop as part of its native operation. Use `--keep-theme` to opt out; legacy migration and stage-only setup do not select a theme.
+- Theme selection has a separate preference journal at `~/.local/state/elkashyel/theme-preference.json`. Restore the original theme before deactivation, rollback or uninstall that removes managed theme assets:
+
+```bash
+python3 bin/elkashyel-workstation restore-theme --dry-run
+python3 bin/elkashyel-workstation restore-theme --apply
+```
+
+A subsequently selected unrelated theme is not overwritten. Interrupted native selection retains its journal; inspect the current theme and retry the reviewed operation. Package installation and native theme selection are not part of the configuration installer's atomic journal; packages are not automatically removed by rollback. Live Omarchy/Pacman acceptance remains required.
 
 ## Execution and recovery contract
 
 1. Preflight the local staging plan, dependency inventory, requested optional helpers and existing activation state. The plan creates no coordinator lock or markers.
 2. On apply, acquire a separate user-local setup lock. If selected files are current, skip staging, even on an already activated reference VM. If staging changes are needed while any component is active, stop rather than automatically deactivate or bypass the underlying installer guard.
 3. Stage through the configuration installer only when changes are planned. When sources were not already staged, activation checks are necessarily deferred until staging commits. Check every selected activation before provisioning optional tools or performing any activation. A staging transaction may remain if a later preflight fails.
-4. Provision explicitly selected exact-version user tools, plugins and native Ignideck using their existing helpers. The coordinator does not select global Mise defaults or silently install Claude Code. Native Ignideck excludes routing and user-skills; reject previously routed or unfinished upstream state and preserve the existing .zshrc snapshot.
-5. Recheck activation plans and apply components in stable order. Enable explicitly requested markers only after configuration activation. Verify the selected source plan is empty and activations report already active. No model inference, authentication, privilege escalation or live session reload is performed by the coordinator.
+4. Provision explicitly selected container packages (interactive confirmation), exact-version user tools, plugins and native Ignideck using their helpers. The coordinator does not select global Mise defaults or silently install Claude Code. Native Ignideck excludes routing and user-skills; reject previously routed or unfinished upstream state and preserve the existing .zshrc snapshot.
+5. Recheck activation plans and apply components in stable order. Enable explicitly requested markers only after configuration activation. Verify the selected source plan is empty and activations report already active. Finally, select the native theme for a clean desktop unless opted out. No model inference or authentication is performed; only selected missing container packages can invoke interactive sudo/Pacman, and native theme application may notify the live session.
 
 Each helper retains its own transaction, ownership, backup or upstream journal semantics. The setup lock serializes coordinator calls only; do not run other helpers concurrently. External installers may write their own state, journals or partial downloads on failure. A repeated setup skips current configuration staging; optional external helpers may still check/download artifacts or record new runs. No byte-for-byte external idempotency or global atomic rollback is promised.
 

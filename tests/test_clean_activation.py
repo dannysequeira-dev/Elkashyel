@@ -281,12 +281,31 @@ class CleanActivationTests(unittest.TestCase):
         self.hypr()
         self.shell()
         self.nvim()
+        native = self.put("bin/omarchy", """#!/bin/sh
+case "$1 $2" in
+  "theme current") cat "$HOME/theme-current" ;;
+  "theme set") printf '%s\n' "$3" > "$HOME/theme-current" ;;
+  *) exit 1 ;;
+esac
+""")
+        native.chmod(0o755)
+        current = self.put("theme-current", "Tokyo Night\n")
+        self.env["PATH"] = str(native.parent) + ":" + self.env["PATH"]
         args = ("--clean", "--activate", "hyprland", "--activate", "shell", "--activate", "nvim")
         self.cli(*args, "--dry-run", setup=True)
+        self.assertEqual(current.read_text().strip(), "Tokyo Night")
         self.cli(*args, "--apply", setup=True)
+        self.assertEqual(current.read_text().strip(), "Elkashyel")
         self.assertIn("Setup completed", self.cli(*args, "--apply", setup=True))
         state = json.loads((self.home / ".local/state/elkashyel/activation.json").read_text())
         self.assertEqual(set(state), {"hyprland", "shell", "nvim"})
+        receipt = self.home / ".local/state/elkashyel/theme-preference.json"
+        self.assertEqual(json.loads(receipt.read_text())["previous"], "Tokyo Night")
+        result = subprocess.run(["python3", str(ROOT / "bin/elkashyel-workstation"), "restore-theme", "--apply"],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(current.read_text().strip(), "Tokyo Night")
+        self.assertFalse(receipt.exists())
 
 
 if __name__ == "__main__":

@@ -49,6 +49,10 @@ def parse(argv=None):
                         help="explicit native Zsh, Foot, Hyprland, shell and LazyVim activation")
     parser.add_argument("--development-tools", action="store_true",
                         help="install pinned fnm, Node, pnpm and .NET; do not select global defaults")
+    parser.add_argument("--containers", action="store_true",
+                        help="install Docker, Compose, Buildx and LazyDocker with interactive Pacman confirmation")
+    parser.add_argument("--keep-theme", action="store_true",
+                        help="retain current Omarchy theme instead of selecting Elkashyel on clean desktop activation")
     parser.add_argument("--plugins", action="store_true", help="provision pinned FZF shell plugins")
     parser.add_argument("--atuin", action="store_true", help="opt into the local Atuin shell hook")
     parser.add_argument("--direnv", action="store_true", help="opt into the direnv shell hook")
@@ -58,6 +62,7 @@ def parse(argv=None):
     if "core" in chosen:
         chosen.update(CORE)
     args.components = tuple(c for c in COMPONENTS if c in chosen)
+    args.select_theme = args.clean and bool({"hyprland", "shell"}.intersection(args.components)) and not args.keep_theme
     modules = set(manifest["profiles"][args.profile])
     for name in args.components:
         if not REQUIRES[name] <= modules:
@@ -254,7 +259,13 @@ def preflight(args, home):
         inventory.extend(("--profile", "productivity"))
     if args.ignideck:
         inventory.extend(("--profile", "ignideck"))
+    if args.containers:
+        inventory.extend(("--profile", "containers"))
     run("Local dependency inventory", inventory)
+    if args.containers:
+        run("Container package plan", helper("elkashyel-workstation", "containers", "--dry-run"))
+    if args.select_theme:
+        run("Native theme plan", helper("elkashyel-workstation", "theme", "--dry-run"))
     if args.development_tools:
         if not shutil.which("mise"):
             raise ValueError("Mise must already be available; resolve prerequisites manually")
@@ -269,7 +280,7 @@ def preflight(args, home):
             check_hook(home, name)
     if args.ignideck:
         check_ignideck(home)
-    print("MANUAL system packages, Docker privileges, AI login, theme selection, runtime defaults and live reloads.")
+    print("MANUAL other system packages, Docker daemon/access, AI login, terminal selection, runtime defaults and shell restarts. Omarchy may reload its theme when selected.")
     return count
 
 
@@ -296,6 +307,9 @@ def apply(args, home):
             activation_plans(args.components, clean=args.clean)
         else:
             print("SKIP staging: selected sources are already current.")
+        if args.containers:
+            run("Provision container packages", helper("elkashyel-workstation", "containers", "--apply"))
+            completed.append("container packages")
         if args.development_tools:
             bootstrap, tools = development_commands()
             run("Provision pinned fnm", bootstrap + ["--apply"])
@@ -333,6 +347,9 @@ def apply(args, home):
         if stage_plan(args.profile):
             raise ValueError("Final configuration check reported drift")
         activation_plans(args.components, verify=True, clean=args.clean)
+        if args.select_theme:
+            run("Select native Elkashyel theme", helper("elkashyel-workstation", "theme", "--apply"))
+            completed.append("native theme selection")
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, KeyboardInterrupt):
         print("\nSetup stopped. Successful apply steps: " + (", ".join(completed) or "none reported"), file=sys.stderr)
         print("An unsuccessful child may still have partial state. Review helper history/reports, resolve conflicts, "

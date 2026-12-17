@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-141%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-159%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -61,7 +61,13 @@ cd Elkashyel
 ./install.sh
 ```
 
-The default is a read-only plan for the full configuration profile. To stage and explicitly activate the core terminal components, use `./install.sh --apply --activate core` after reviewing the plan. Optional pinned development tools, plugins, Atuin, direnv and native Ignideck are separately selected in the same command. See [unified setup](docs/setup.md) for exact scope, recovery and reference VM acceptance. System packages, global runtime defaults, desktop migration on clean machines and privileged steps are not automatically handled.
+The default is a read-only plan for the full configuration profile. To stage and explicitly activate the core terminal components, use `./install.sh --apply --activate core` after reviewing the plan. Optional pinned development tools, plugins, Atuin, direnv, Docker/Compose/Buildx/LazyDocker and native Ignideck are separately selected in the same command. On a supported clean Omarchy desktop, preview the native setup with:
+
+```bash
+./install.sh --dry-run --clean --activate core --activate hyprland --activate shell --activate nvim --development-tools --plugins --containers
+```
+
+After reviewing the plan and prerequisites, repeat with `--apply`. Clean Hyprland or shell activation selects Elkashyel using the native Omarchy theme command; `--keep-theme` opts out. `--containers` installs missing official Arch packages only after a coherent local transaction plan and interactive confirmation. See [unified setup](docs/setup.md) for exact scope, recovery and acceptance boundaries. Docker daemon/socket privileges, other system packages, global runtime defaults and authentication remain operator-controlled.
 
 ## Developer preview
 
@@ -74,7 +80,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 141 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 159 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -91,7 +97,7 @@ python3 bin/elkashyel activate --component fastfetch --dry-run
 python3 bin/elkashyel history
 ```
 
-Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Reloads and native Omarchy theme selection are separate operations, outside the installer's transaction boundary.
+Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Native theme selection has a separate preference journal; restore it before removing managed theme files. Omarchy may reload its theme when selected. Other live reloads remain operator-controlled.
 
 ## Dependency inventory
 
@@ -102,7 +108,7 @@ python3 bin/elkashyel-deps doctor --profile full
 python3 bin/elkashyel-deps plan --profile full --profile ignideck --json
 ```
 
-See [dependency management](docs/dependencies.md) for exact release pins and explicit user-space installation. System packages, Docker permissions and AI authentication remain operator-reviewed.
+See [dependency management](docs/dependencies.md) for exact release pins and explicit user-space installation. Container package provisioning requires explicit selection and interactive confirmation; other system packages, Docker permissions and AI authentication remain operator-reviewed.
 
 ## Optional Ignideck integration
 
