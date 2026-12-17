@@ -9,7 +9,7 @@
 [![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
-![Test suite](https://img.shields.io/badge/test%20suite-122%20tests-387BFF?style=flat-square)
+![Test suite](https://img.shields.io/badge/test%20suite-159%20tests-387BFF?style=flat-square)
 ![Profiles](https://img.shields.io/badge/profiles-5-D4A94D?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-D4A94D?style=flat-square)](LICENSE)
 [![Installer CI](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml/badge.svg)](https://github.com/dannysequeira-dev/Elkashyel/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v13 preview.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v14 candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Clean-install provisioning, cross-version compatibility and release readiness are not yet validated. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -61,7 +61,13 @@ cd Elkashyel
 ./install.sh
 ```
 
-The default is a read-only plan for the full configuration profile. To stage and explicitly activate the core terminal components, use `./install.sh --apply --activate core` after reviewing the plan. Optional pinned development tools, plugins, Atuin, direnv and native Ignideck are separately selected in the same command. See [unified setup](docs/setup.md) for exact scope, recovery and reference VM acceptance. System packages, global runtime defaults, desktop migration on clean machines and privileged steps are not automatically handled.
+The default is a read-only plan for the full configuration profile. To stage and explicitly activate the core terminal components, use `./install.sh --apply --activate core` after reviewing the plan. Optional pinned development tools, plugins, Atuin, direnv, Docker/Compose/Buildx/LazyDocker and native Ignideck are separately selected in the same command. On a supported clean Omarchy desktop, preview the native setup with:
+
+```bash
+./install.sh --dry-run --clean --activate core --activate hyprland --activate shell --activate nvim --development-tools --plugins --containers
+```
+
+After reviewing the plan and prerequisites, repeat with `--apply`. Clean Hyprland or shell activation selects Elkashyel using the native Omarchy theme command; `--keep-theme` opts out. `--containers` installs missing official Arch packages only after a coherent local transaction plan and interactive confirmation. See [unified setup](docs/setup.md) for exact scope, recovery and acceptance boundaries. Docker daemon/socket privileges, other system packages, global runtime defaults and authentication remain operator-controlled.
 
 ## Developer preview
 
@@ -74,7 +80,7 @@ python3 -m unittest discover -s tests -v
 python3 bin/elkashyel install --profile full --dry-run
 ```
 
-The test suite contains 122 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
+The test suite contains 159 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
 For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
 
@@ -84,14 +90,14 @@ python3 bin/elkashyel doctor --profile full
 python3 bin/elkashyel backup --apply
 ```
 
-Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. Shell and Hyprland migration are not general-purpose clean-install procedures.
+Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Zsh, Foot, Hyprland, shell and LazyVim shapes; live compatibility is under test.
 
 ```bash
 python3 bin/elkashyel activate --component fastfetch --dry-run
 python3 bin/elkashyel history
 ```
 
-Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Reloads and native Omarchy theme selection are separate operations, outside the installer's transaction boundary.
+Always inspect each plan before opting in with `--apply`. Foot and tmux activation replace entire target files. Backups cover managed resources, not the entire machine. Deactivate active components before applying updates, restoring backups or uninstalling. Native theme selection has a separate preference journal; restore it before removing managed theme files. Omarchy may reload its theme when selected. Other live reloads remain operator-controlled.
 
 ## Dependency inventory
 
@@ -102,7 +108,7 @@ python3 bin/elkashyel-deps doctor --profile full
 python3 bin/elkashyel-deps plan --profile full --profile ignideck --json
 ```
 
-See [dependency management](docs/dependencies.md) for exact release pins and explicit user-space installation. System packages, Docker permissions and AI authentication remain operator-reviewed.
+See [dependency management](docs/dependencies.md) for exact release pins and explicit user-space installation. Container package provisioning requires explicit selection and interactive confirmation; other system packages, Docker permissions and AI authentication remain operator-reviewed.
 
 ## Optional Ignideck integration
 
@@ -143,7 +149,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [x] Unified setup coordinator — v13 existing reference VM acceptance
-- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation
+- [ ] One-command setup on a clean Omarchy installation — v14 clean-machine validation in progress
 - [ ] Compatibility matrix, screenshots and release documentation
 - [x] License and community guidelines for original Elkashyel work
 - [ ] Complete upstream and asset provenance review
@@ -153,6 +159,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 
 - [Architecture](docs/architecture.md)
 - [Unified setup](docs/setup.md)
+- [Clean installation validation](docs/clean-install.md)
 - [Graphical screensaver and lock display experiment](docs/screensaver.md)
 - [Native lockscreen system helper (experimental, privileged)](docs/lockscreen.md)
 - [Dependency management and AI tools](docs/dependencies.md)

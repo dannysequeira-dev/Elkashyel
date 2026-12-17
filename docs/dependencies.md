@@ -92,6 +92,15 @@ No API keys, login tokens, model routing settings or agent permission policies a
 
 ## Docker
 
+The dependency helper remains inventory-only for system packages. Foundation v14's unified setup adds explicit container provisioning (see [unified setup](setup.md)):
+
+```bash
+./install.sh --dry-run --containers
+./install.sh --apply --containers
+```
+
+This also stages the default configuration profile on apply. If only container packages are needed independently, use `python3 bin/elkashyel-workstation containers --dry-run`, then the equivalent `--apply` in an interactive terminal. Only missing official packages are requested; existing packages are not reinstalled. Known pending updates or a transaction touching installed packages cause refusal. No database refresh, full system upgrade, daemon enablement, socket permissions or group membership is handled automatically. The CLI verification does not establish daemon or container execution health.
+
 Package inventory includes Docker Engine, Compose, Buildx and LazyDocker, but does not verify their actual availability in the guest's package repositories or daemon readiness. Compose and Buildx may be CLI plugins rather than standalone commands. Rootless mode remains optional. Inspect local repository metadata with `pacman -Si docker docker-compose docker-buildx lazydocker` before choosing a compatible provisioning path. Do not force a full system upgrade on the pinned guest. Arch does not support partial upgrades: inspect `pacman -Qu` and `pacman -Sp --needed --print-format '%n %v' docker docker-compose docker-buildx lazydocker` without refreshing databases. This is only a diagnostic, not proof of compatibility. If upgrades are pending or repository coherence is unknown, stop and use the supported guest update path after a recoverable VM snapshot, or a separate container host. See [Arch system maintenance](https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported). The docker group is root-equivalent; never grant membership automatically. Enabling the service or granting access to the Docker socket has security implications; this remains an explicit operator decision. The helper never adds users to the docker group.
 
 ## References and acceptance gates

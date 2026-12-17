@@ -270,6 +270,7 @@ class InstallerTests(unittest.TestCase):
         self.run_cli('deactivate','--component','zsh','--apply')
         self.assertFalse((self.home/'.zshrc').exists())
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_foot_tmux_activation_and_restore(self):
         self.run_cli('install','--profile','full','--apply')
         for component, rel in [('foot','foot/foot.ini'), ('tmux','tmux/tmux.conf')]:
@@ -287,6 +288,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b'original user settings')
             self.assertEqual(stat.S_IMODE(target.stat().st_mode),0o640)
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/zsh") and os.access("/usr/bin/zsh", os.X_OK), "Executable /usr/bin/zsh required")
     def test_terminal_activation_coexists_with_v4_state(self):
         self.run_cli('install','--profile','full','--apply')
         for component in ['zsh','fastfetch','foot','tmux']:
