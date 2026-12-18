@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v15 release candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Foundation v14 is merged; v15 adds release auditing and hardening. Complete clean-install provisioning, cross-version compatibility and stable release readiness remain gated. Do not run activation blindly on a daily-driver system.
+> **Pre-alpha / Foundation v15 release candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Foundation v14 is merged; v15 adds release auditing and hardening. The owner has reported successful clean installation, repeat setup, reboot and recovery; raw live logs and exact version inventory were not independently captured. Compatibility is limited to the tested environments; first publication is tracked in the release readiness checklist. Do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -150,7 +150,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Dependency inventory and selected exact-pin user provisioning — reference VM acceptance
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [x] Unified setup coordinator — v13 existing reference VM acceptance
-- [ ] Full native clean-machine acceptance, repeat/reboot and recovery — deferred from v14 to the stable release gate
+- [x] Native clean-machine acceptance, repeat/reboot and recovery — owner reported successful testing
 - [x] Compatibility/evidence matrix and release candidate documentation
 - [ ] Runtime screenshots and final candidate acceptance
 - [x] License and community guidelines for original Elkashyel work
