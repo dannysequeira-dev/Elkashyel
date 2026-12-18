@@ -11,6 +11,7 @@ Elkashyel is pre-alpha. Use a disposable Omarchy VM or an isolated test home, no
 3. Run the automated tests and review the diff:
 
    ```bash
+   python3 scripts/release-audit.py
    python3 -m unittest discover -s tests -v
    python3 bin/elkashyel install --profile full --dry-run
    git diff --check
@@ -25,7 +26,7 @@ Elkashyel is pre-alpha. Use a disposable Omarchy VM or an isolated test home, no
 - Add tests for installation, idempotence, rollback, recovery and conflict paths as applicable.
 - Do not weaken authentication, session locking, privilege boundaries or upstream update mechanisms.
 - Do not add unreviewed system-level changes or VM-specific repairs to the default install.
-- Record upstream versions, source links, copyright and licenses for imported code or assets. Do not contribute material you lack permission to redistribute.
+- Record upstream versions, source links, copyright and licenses for imported code or assets. Update the provenance manifest with reviewed resource changes; the offline integrity gate rejects unlisted files and hash drift. Do not contribute material you lack permission to redistribute.
 - Never commit credentials, private configuration captures, transaction records, notification history, machine identifiers or personal paths.
 - Use English for code, documentation and pull requests. Prefer descriptive commit messages such as `feat:`, `fix:`, `docs:` or `test:`.
 

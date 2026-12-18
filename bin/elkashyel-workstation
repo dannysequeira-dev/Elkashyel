@@ -161,20 +161,30 @@ def write_journal(home, state):
 
 
 @contextmanager
-def theme_lock(home):
-    path = safe(home, ".local/state/elkashyel/theme-preference.lock")
+def regular_lock(path, label):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError("Unsafe theme preference lock")
+            raise ValueError("Unsafe " + label + " lock")
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise ValueError("Another theme preference operation is running") from error
+            raise ValueError("Another " + label + " operation is running") from error
         yield
     finally:
         os.close(fd)
+
+
+@contextmanager
+def theme_lock(home):
+    # Serialize asset removal/update against preference select/restore, even
+    # when a user invokes the two independent helpers directly.
+    config = safe(home, ".local/state/elkashyel/install.lock")
+    preference = safe(home, ".local/state/elkashyel/theme-preference.lock")
+    with regular_lock(config, "configuration installer"):
+        with regular_lock(preference, "theme preference"):
+            yield
 
 
 def verify_staged_theme(home):

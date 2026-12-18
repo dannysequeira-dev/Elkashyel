@@ -80,6 +80,32 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('0 change(s)', self.run_cli('update','--apply'))
         self.run_cli('uninstall','--apply')
         self.assertFalse(logo.exists())
+    def test_theme_preference_blocks_asset_removal_and_rollback(self):
+        self.run_cli("install", "--apply")
+        journal = self.home / ".local/state/elkashyel/theme-preference.json"
+        journal.write_text(json.dumps({"previous":"Tokyo Night","target":"Elkashyel","status":"applied"}))
+        theme = self.home / ".config/omarchy/themes/elkashyel/colors.toml"
+        before = theme.read_bytes()
+        self.assertIn("0 change(s)", self.run_cli("doctor"))
+        for command in ("uninstall", "rollback"):
+            for mode in ("--dry-run", "--apply"):
+                self.run_cli(command, mode, success=False)
+                self.assertEqual(theme.read_bytes(), before)
+        self.assertEqual(len(self.transactions()), 1)
+        journal.unlink()  # simulate successful separate preference restoration
+        self.run_cli("rollback", "--apply")
+        self.assertFalse(theme.exists())
+
+    def test_installer_lock_refuses_fifo_without_blocking(self):
+        lock = self.home / ".local/state/elkashyel/install.lock"
+        lock.parent.mkdir(parents=True)
+        os.mkfifo(lock)
+        result = subprocess.run(["python3", str(ROOT / "bin/elkashyel"), "install", "--apply"],
+                                env=self.env, capture_output=True, text=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("regular file", result.stderr)
+        self.assertFalse((self.home / ".config").exists())
+
     def test_conflict(self):
         path=self.home/'.config/elkashyel/starship.toml'
         path.parent.mkdir(parents=True)
