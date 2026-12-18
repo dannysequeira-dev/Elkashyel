@@ -262,7 +262,7 @@
   "limitations": [
     "Hashes describe reviewed repository bytes, not a legal or vulnerability certification.",
     "External commits and listed tags were resolved at review time; runtime downloads and transitive dependencies are not cryptographically locked by Elkashyel.",
-    "Project-overlay-review rows need maintainer confirmation of any previously copied fragments before stable release.",
+    "Owner approved the project-overlay review scope for v1.0.0 on 2026-12-17; exact authorship and earlier source fragments were not independently established.",
     "Asset provenance is the owner's declaration, not a third-party rights or similarity determination."
   ]
 }

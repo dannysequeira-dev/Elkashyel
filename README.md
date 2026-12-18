@@ -6,7 +6,7 @@
 
 **A modular, reproducible engineering environment built on Omarchy.**
 
-[![Status: Pre-alpha](https://img.shields.io/badge/status-pre--alpha-D4A94D?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel)
+[![Release: v1.0.0](https://img.shields.io/badge/release-v1.0.0-387BFF?style=flat-square)](https://github.com/dannysequeira-dev/Elkashyel/releases)
 [![Platform: Omarchy](https://img.shields.io/badge/platform-Omarchy-387BFF?style=flat-square)](https://omarchy.org/)
 ![Python](https://img.shields.io/badge/installer-Python-89B4FA?style=flat-square)
 ![Test suite](https://img.shields.io/badge/test%20suite-170%20tests-387BFF?style=flat-square)
@@ -26,7 +26,7 @@ Elkashyel brings a coherent desktop, terminal, editor and AI-assisted developmen
 
 It is an independent customization project, not a Linux distribution or an official Omarchy fork.
 
-> **Pre-alpha / Foundation v15 release candidate.** The prototype, selected dependency provisioning, native Ignideck and unified setup have been exercised on the existing Try Omarchy reference VM in QEMU. Foundation v14 is merged; v15 adds release auditing and hardening. The owner has reported successful clean installation, repeat setup, reboot and recovery; raw live logs and exact version inventory were not independently captured. Compatibility is limited to the tested environments; first publication is tracked in the release readiness checklist. Do not run activation blindly on a daily-driver system.
+> **v1.0.0 — first stable release, Foundation v15.** Elkashyel is an engineering workspace overlay for existing Omarchy installations. The owner has reported successful clean installation, repeat setup, reboot and recovery and approved the first public release. Independent automated checks cover configuration and provenance integrity; raw live logs and exact version inventory were not independently captured. Compatibility is limited to the tested environments. Optional experimental integrations remain separately scoped; do not run activation blindly on a daily-driver system.
 
 ## What's inside
 
@@ -53,7 +53,7 @@ Profiles stage files; they do not install system dependencies or automatically a
 | `ai` | 2 | Claude Code overlays |
 | `full` (unified setup default) | 31 | All staged resources |
 
-## Unified setup (reference VM accepted)
+## Unified setup
 
 ```bash
 git clone https://github.com/dannysequeira-dev/Elkashyel.git
@@ -69,7 +69,7 @@ The default is a read-only plan for the full configuration profile. To stage and
 
 After reviewing the plan and prerequisites, repeat with `--apply`. Clean Hyprland or shell activation selects Elkashyel using the native Omarchy theme command; `--keep-theme` opts out. `--containers` installs missing official Arch packages only after a coherent local transaction plan and interactive confirmation. See [unified setup](docs/setup.md) for exact scope, recovery and acceptance boundaries. Docker daemon/socket privileges, other system packages, global runtime defaults and authentication remain operator-controlled.
 
-## Developer preview
+## Developer setup and validation
 
 Requires Python 3 on an existing Linux/Omarchy environment. Run as a regular user, never with sudo.
 
@@ -83,7 +83,7 @@ python3 bin/elkashyel install --profile full --dry-run
 
 The test suite contains 170 automated tests (including Zsh syntax and completion precedence checks when Zsh is available). The dry-run inspects the planned changes without writing configuration files.
 
-For the existing prototype only, after reviewing the plan and conflicts, staging can be performed explicitly:
+After reviewing the plan and conflicts, staging can be performed explicitly:
 
 ```bash
 python3 bin/elkashyel install --profile full --apply
@@ -91,7 +91,7 @@ python3 bin/elkashyel doctor --profile full
 python3 bin/elkashyel backup --apply
 ```
 
-Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Zsh, Foot, Hyprland, shell and LazyVim shapes; live compatibility is under test.
+Activation is separate. Current components are `fastfetch`, `zsh`, `foot`, `tmux`, `nvim`, `hyprland`, `shell` and `screensaver`. Some require the exact legacy prototype files or an existing LazyVim configuration. Neovim activation currently includes the AI overlays. The default path preserves legacy migration behavior. Explicit `--clean` activation supports the reviewed native Zsh, Foot, Hyprland, shell and LazyVim shapes; other upstream versions require their own compatibility review.
 
 ```bash
 python3 bin/elkashyel activate --component fastfetch --dry-run
@@ -151,12 +151,12 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 - [x] Optional [Ignideck](https://github.com/dannysequeira-dev/ignideck) integration — native-only reference VM acceptance
 - [x] Unified setup coordinator — v13 existing reference VM acceptance
 - [x] Native clean-machine acceptance, repeat/reboot and recovery — owner reported successful testing
-- [x] Compatibility/evidence matrix and release candidate documentation
-- [ ] Runtime screenshots and final candidate acceptance
+- [x] Compatibility/evidence matrix and release documentation
+- [x] Final acceptance and screenshot privacy review — owner approval; screenshots not independently inspected in this review
 - [x] License and community guidelines for original Elkashyel work
 - [x] Exact widget/lockscreen upstream comparison, asset declarations and resource inventory
-- [ ] Complete remaining overlay authorship and external dependency/security review
-- [ ] First public release
+- [x] Remaining overlay authorship and external dependency/security scope — owner approval with documented limitations
+- [x] First public release approved — v1.0.0 publication tracked in [GitHub Releases](https://github.com/dannysequeira-dev/Elkashyel/releases)
 
 ## Documentation and attribution
 
@@ -184,7 +184,7 @@ Use `--apply` only after reviewing the corresponding plan. Rollback targets the 
 
 ## License
 
-Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice matches Omarchy's MIT license at the audited revision. The provenance manifest identifies compared widget files, patch inputs and owner-declared project assets; other overlay authorship and applicable dependency notices still require review. Original Elkashyel work is licensed under the [MIT License](LICENSE). Third-party code and assets remain subject to their respective licenses and terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
+Elkashyel builds on [Omarchy](https://github.com/omacom/omarchy), Hyprland, Quickshell, LazyVim and other upstream projects. The included upstream notice matches Omarchy's MIT license at the audited revision. The provenance manifest identifies compared widget files, patch inputs and owner-declared project assets; the owner approved publication of the remaining overlays and dependency scope with documented limitations; future imported material requires its own review. Original Elkashyel work is licensed under the [MIT License](LICENSE). Third-party code and assets remain subject to their respective licenses and terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 

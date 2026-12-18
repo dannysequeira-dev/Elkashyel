@@ -1,4 +1,4 @@
-# Dependency management — Foundation v11 preview
+# Dependency management — v1.0.0
 
 The unprivileged dependency helper is independent of the configuration installer and the privileged lockscreen helper. It inventories the existing workstation and plans explicit installations. No packages, daemon settings, group membership, shell defaults, authentication, credentials or system files are changed by a plan.
 

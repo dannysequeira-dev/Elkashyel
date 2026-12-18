@@ -41,4 +41,4 @@ Foundation v13 adds a root shell entry point and a Python coordinator around exi
 
 Current prototype: graphical screensaver and About tested independently; native entry-point integration remains incomplete. Plymouth absent on Try Omarchy. Quickshell local rebuild was an environment repair, not a product dependency.
 
-No release or production installer is claimed until the gates are complete.
+v1.0.0 is the first stable public release for the documented, owner-tested scope. Optional privileged, boot and cross-version compatibility gates remain separate; no unattended production installer is claimed.

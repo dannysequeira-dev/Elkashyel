@@ -1,4 +1,4 @@
-# Unified setup — Foundation v14 candidate
+# Unified setup — v1.0.0
 
 Elkashyel is an overlay for an existing, working Omarchy installation, not a distribution installer. The root `install.sh` is a small entry point to `bin/elkashyel-setup`, an unprivileged coordinator of the already-reviewed helpers. Its default is a local plan, not an installation.
 

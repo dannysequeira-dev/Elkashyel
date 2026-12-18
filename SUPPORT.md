@@ -1,6 +1,6 @@
 # Support
 
-Elkashyel is an experimental community project. Support is best-effort; no service-level agreement applies.
+Elkashyel is an open-source community project, with optional experimental integrations documented separately. Support is best-effort; no service-level agreement applies.
 
 - Read the [README](README.md) and [architecture](docs/architecture.md) for setup and current limitations.
 - Use [GitHub Discussions](https://github.com/dannysequeira-dev/Elkashyel/discussions) if enabled for questions and ideas.
