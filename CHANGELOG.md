@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased — Foundation v15 candidate
+## v1.0.0 — 2026-12-17
 
-Status: pre-alpha development candidate; release tags are intentionally deferred until live clean Omarchy acceptance.
+First stable release — Foundation v15. Owner-confirmed fresh-install, repeat, reboot and recovery acceptance; compatibility remains limited to the documented environments.
 
 ### Added
+- Unified clean Omarchy installation and explicit activation for the native desktop, terminal and editor.
+- Reversible Elkashyel theme selection, pinned developer runtimes, and interactive Docker/Compose/Buildx/LazyDocker provisioning.
+- Optional productivity, native Ignideck and graphical screensaver integrations; privileged lockscreen helper remains separately opt-in and exact-version scoped.
 - Offline release inventory/provenance audit for all managed resources.
 - Compatibility, security boundary and fresh-environment acceptance checklist.
 - Exact upstream widget and lockscreen patch provenance, plus owner-declared project asset origins.

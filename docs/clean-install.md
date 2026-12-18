@@ -1,4 +1,4 @@
-# Clean installation validation — Foundation v14 candidate
+# Clean installation validation — foundation history and v1.0.0
 
 ## Clean VM baseline (2026-12-02, Costa Rica)
 
@@ -27,7 +27,7 @@ Review all plans and preserve a VM snapshot. Apply the selected desktop componen
 - Select the native theme, test Hyprland config errors, Quickshell launcher/apps/dashboard/workspaces, native lock and idle behavior, editor runtime and terminal behavior. Record exact versions and logs.
 - Repeat installation, reboot and verify, test deactivation/rollback on a disposable snapshot; verify the original reference VM remains compatible.
 
-Default merge gate: v13 merged, final-commit CI passes, and clean guest acceptance reviewed. The owner may explicitly defer the live clean-guest gate for a pre-alpha development-only merge; this does not waive clean acceptance for release. See the dated decision below.
+Default merge gate: v13 merged, final-commit CI passes, and clean guest acceptance reviewed. The owner may explicitly defer the live clean-guest gate for a development-only merge; this does not waive clean acceptance for release. See the dated decision below.
 
 ## Second increment: native terminal bootstrap
 
@@ -63,9 +63,9 @@ Offline validation of this increment: 159 tests collected, 158 passed, one skipp
 
 The original Omarchy reference VM remained available, but a new clean guest could not be installed due to connectivity constraints. The operator reported that the requested checks and both `python3 bin/elkashyel-workstation containers --apply` and `python3 bin/elkashyel-workstation theme --apply` succeeded on that existing reference VM using implementation candidate `300c714`. Raw command logs, exact versions, whether container packages were freshly installed or reused, native theme restoration and reboot were not independently captured. This report establishes operator-reported reference-VM success only; it is not a clean installation or full recovery certificate.
 
-The owner explicitly approved a squash merge into main as a pre-alpha development candidate **only if final-commit CI passes**, deferring the live clean-install gate. The existing README roadmap remains unchecked for clean-machine setup. No release/tag or production/stable readiness is approved. Before a stable release, complete the clean guest gates above (including package/runtime readiness, the full native desktop/editor and optional integration scope, repeat install, reboot, separate Docker daemon/use and theme restoration tests, and recoverable deactivation/uninstall). Record the exact tested SHA, versions, logs and compatibility scope. Do not silently treat this exception as fresh-machine acceptance.
+The owner explicitly approved a squash merge into main as a development candidate **only if final-commit CI passes**, deferring the live clean-install gate. At that historical checkpoint, the README clean-machine gate remained unchecked and no release/tag or production readiness had been approved. Before a stable release, complete the clean guest gates above (including package/runtime readiness, the full native desktop/editor and optional integration scope, repeat install, reboot, separate Docker daemon/use and theme restoration tests, and recoverable deactivation/uninstall). Record the exact tested SHA, versions, logs and compatibility scope. Do not silently treat this exception as fresh-machine acceptance.
 
 
 ## v15 owner acceptance (2026-12-17, Costa Rica)
 
-After the v15 audit and CI, the owner explicitly reported successful clean Omarchy installation, repeat setup, reboot and recovery and authorized the v15 squash merge and first public release. This supersedes the earlier v14 deferral for the owner's tested environments. No raw live command logs, exact live candidate SHA, complete installed-version inventory or independent runtime verification were supplied in this review; the report must not be generalized to arbitrary Omarchy builds, hardware or external services. See [release readiness](release-readiness.md) for the scope and remaining publication decisions.
+After the v15 audit and CI, the owner explicitly reported successful clean Omarchy installation, repeat setup, reboot and recovery and authorized the v15 squash merge and first public release. This supersedes the earlier v14 deferral for the owner's tested environments. No raw live command logs, exact live candidate SHA, complete installed-version inventory or independent runtime verification were supplied in this review; the report must not be generalized to arbitrary Omarchy builds, hardware or external services. See [release readiness](release-readiness.md) for the scope and final publication approval.

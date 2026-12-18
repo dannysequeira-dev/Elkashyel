@@ -1,12 +1,12 @@
-# Foundation v15 — release candidate audit
+# Foundation v15 / v1.0.0 — release audit
 
-Reviewed 2026-12-17 (Costa Rica). Baseline: [`fc84c31`](https://github.com/dannysequeira-dev/Elkashyel/commit/fc84c31e53e1bc9bdea7d82b95b0cac6f2cb8498), the merged v14 development candidate. The owner initially deferred release until live clean-install acceptance. On 2026-12-17 the owner reported completion of fresh installation, reboot and recovery and explicitly authorized the v15 squash merge and first public release. The exact tag is selected separately; the evidence scope below remains narrow.
+Reviewed 2026-12-17 (Costa Rica). Baseline: [`fc84c31`](https://github.com/dannysequeira-dev/Elkashyel/commit/fc84c31e53e1bc9bdea7d82b95b0cac6f2cb8498), the merged v14 development candidate. The owner initially deferred release until live clean-install acceptance. On 2026-12-17 the owner reported completion of fresh installation, reboot and recovery and explicitly authorized the v15 squash merge and first public release. The owner subsequently approved the v1.0.0 tag and release publication on 2026-12-17, including the remaining review scope with the limitations below. The evidence scope remains narrow.
 
 ## Evidence and compatibility
 
 | Scope | Evidence | Status |
 | --- | --- | --- |
-| Offline Linux configuration installers | Disposable homes, manifest integrity gate, regression suite; no actual package/desktop/AI operations by mocks | Automated candidate gate |
+| Offline Linux configuration installers | Disposable homes, manifest integrity gate, regression suite; no actual package/desktop/AI operations by mocks | Automated release gate |
 | Original Try Omarchy reference VM (QEMU) | v13 historical acceptance, v14 container/theme checks and apply reported successful by operator; second existing environment also reported successful, no new logs/version inventory captured | Existing-environment compatibility reported; not fresh install |
 | Separate clean Try Omarchy guest | Omarchy 4.5.0-15, Hyprland 0.57.2-1, Quickshell 0.3.2.r7.g2b4501a-1; historical screenshot, activation and selected runtime downloads in [clean-install](clean-install.md) | Historical partial evidence plus owner-reported complete clean installation, repeat/reboot and recovery for v15; raw logs, exact live SHA and version inventory not independently captured |
 | Physical workstation, newer upstream versions, other distributions | No direct evidence | Not certified; do not infer support |
@@ -67,10 +67,10 @@ Use a disposable, fresh working Omarchy VM, take a recoverable snapshot, and rec
 - [x] v14 merged with documented development-only exception; final PR CI and main CI passed.
 - [x] Owner confirmed the PNG assets are original AI-generated project assets without supplied third-party artwork.
 - [x] Exact Omarchy widget/lock patch inputs and upstream notice matched; all managed resource hashes inventoried.
-- [x] Implementation candidate `9e4ead8` CI passed; owner approved v15 squash merge. The final documentation commit requires its own CI.
+- [x] v15 merged at `ad77f35`; final PR CI and post-merge main CI passed. The release-preparation commit must pass CI before the tag is created.
 - [x] Owner reported successful clean installation, repeat, reboot and recovery. Raw live logs and exact live version inventory were not captured in this review.
-- [ ] Real runtime screenshots reviewed; no private content.
-- [ ] Remaining overlay authorship and external dependency/security scope reviewed.
-- [ ] Explicit owner approval of version/tag, compatibility scope and release notes.
+- [x] Owner approved the final screenshot/privacy review for publication; raw screenshots were not independently inspected or added to the repository in this review.
+- [x] Owner approved the remaining overlay authorship and external dependency/security scope for publication, with independent verification limitations retained in the provenance manifest.
+- [x] Owner explicitly authorized v1.0.0 as the first stable public release, with the documented scope and release notes.
 
-The owner authorized the v15 squash merge and first publication; record the selected tag and the remaining owner attestations before publication. The absence of raw live logs limits independent verification; do not claim universal or production compatibility.
+The owner authorized v1.0.0 publication. Create the tag only from the exact green release commit. The absence of raw live logs and independent review of all external package contents limits verification; do not claim universal compatibility, security certification or unattended production deployment.

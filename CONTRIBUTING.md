@@ -4,7 +4,7 @@ Thank you for helping build a reproducible engineering environment on Omarchy. R
 
 ## Getting started
 
-Elkashyel is pre-alpha. Use a disposable Omarchy VM or an isolated test home, not your only working desktop. Python 3 and Git are required for installer development. Do not run the installer or its tests as root.
+Elkashyel v1.0.0 is the first stable release. Use a disposable Omarchy VM or an isolated test home, not your only working desktop. Python 3 and Git are required for installer development. Do not run the installer or its tests as root.
 
 1. Discuss significant changes in an issue before implementing them.
 2. Fork the repository, branch from `main`, and keep changes focused.

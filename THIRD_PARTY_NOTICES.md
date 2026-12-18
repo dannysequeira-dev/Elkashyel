@@ -18,6 +18,6 @@ Ignideck is an independent MIT-licensed project, installed from its separately r
 
 The project name and visual identity identify Elkashyel. The software license does not imply endorsement or affiliation. On 2026-12-17, the project owner confirmed both bundled PNG assets (logo and wallpaper) are original project creations generated with AI and do not incorporate third-party artwork supplied by the owner. Their exact hashes are recorded in the provenance manifest. This is an owner declaration, not an independent rights or similarity assessment.
 
-## Before the first release
+## Ongoing source and asset review
 
-Review remaining overlay authorship and applicable external/transitive dependency notices, confirm asset rights, and retain all required notices. Contributions that import third-party material must include source and license information.
+The owner approved the remaining project overlay and external dependency review scope for v1.0.0. Continue reviewing imported material, applicable external/transitive dependency notices and asset rights for future changes, and retain all required notices. Contributions that import third-party material must include source and license information.
